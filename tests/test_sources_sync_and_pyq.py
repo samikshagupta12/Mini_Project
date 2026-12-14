@@ -206,7 +206,13 @@ def test_sync_job_duplicate_lock_prevention():
     if not ok:
         pytest.skip("Real MongoDB not running")
 
+    from database.collections import get_ingestion_jobs_collection
+    jobs_col = get_ingestion_jobs_collection()
     lock_id = "sync_test_lock_001"
+    if jobs_col is not None:
+        jobs_col.delete_many({"job_id": {"$in": [lock_id, "sync_test_lock_002"]}})
+        jobs_col.update_many({"status": "running", "job_type": "source_sync"}, {"$set": {"status": "completed"}})
+
     conflict_before = _acquire_sync_lock(lock_id, "test", "pytest")
     try:
         assert conflict_before is None
@@ -214,6 +220,8 @@ def test_sync_job_duplicate_lock_prevention():
         assert conflict_second == lock_id
     finally:
         _finalize_sync_lock(lock_id, status="completed")
+        if jobs_col is not None:
+            jobs_col.delete_many({"job_id": {"$in": [lock_id, "sync_test_lock_002"]}})
 
 
 @pytest.mark.integration

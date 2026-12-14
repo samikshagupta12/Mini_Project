@@ -174,20 +174,21 @@ def render_admin_questions_page():
 
     m1, m2, m3, m4, m5 = st.columns(5)
     m1.metric("Total Questions in MongoDB", combined_total_db, help=f"Practice Bank: {stats['total_questions']} + Original PYQs: {pyq_stats_top.get('total', 0)}")
-    m2.metric("Practice Bank (MCQs / Subj)", f"{stats.get('total_mcqs', 0)} / {stats.get('total_subjective', 0)}")
-    m3.metric("Verified Original PYQs", pyq_stats_top.get("verified", 0))
-    m4.metric("AI-Generated Practice Qs", stats.get("ai_generated_count", 0))
-    m5.metric("Pending Review", stats.get("pending_verification_count", 0))
+    m2.metric("Total MCQs (4-Opt)", stats.get("total_mcqs", 0))
+    m3.metric("Total Subjective", stats.get("total_subjective", 0))
+    m4.metric("Verified Original PYQs", pyq_stats_top.get("verified", 0))
+    m5.metric("AI-Generated Practice Qs", stats.get("ai_generated_count", 0))
 
     last_coll = stats.get("last_seeding_date") or stats.get("last_collection_date")
     last_coll_str = last_coll.strftime("%Y-%m-%d %H:%M UTC") if hasattr(last_coll, "strftime") else (str(last_coll)[:16] if last_coll else "None yet")
     failed_pyq_cnt = sum(1 for j in (pyq_stats_top.get("recent_jobs") or []) if j.get("status") in ("failed", "manual_review_required"))
 
-    m6, m7, m8, m9 = st.columns(4)
-    m6.metric("Duplicates Skipped", stats.get("total_duplicates_skipped", 0))
-    m7.metric("Failed Sync / PYQ Jobs", stats.get("failed_jobs_count", 0) + failed_pyq_cnt)
-    m8.metric("Fields Covered", len(stats.get("field_breakdown", {})))
-    m9.metric("Last Successful Sync", last_coll_str)
+    m6, m7, m8, m9, m10 = st.columns(5)
+    m6.metric("Pending Review", stats.get("pending_verification_count", 0))
+    m7.metric("Duplicates Skipped", stats.get("total_duplicates_skipped", 0))
+    m8.metric("Failed Sync / PYQ Jobs", stats.get("failed_jobs_count", 0) + failed_pyq_cnt)
+    m9.metric("Fields Covered", len(stats.get("field_breakdown", {})))
+    m10.metric("Last Successful Sync", last_coll_str)
 
     with st.expander("📈 Category, Field, Subject, Topic, Difficulty, Format & Source Distributions", expanded=False):
         c_cat, c_fld = st.columns(2)
@@ -544,14 +545,14 @@ def render_admin_questions_page():
         if reg_sources:
             st.dataframe(pd.DataFrame([
                 {
-                    "Source ID": s.get("source_id"),
-                    "Source Name": s.get("source_name") or s.get("name"),
-                    "Method": s.get("access_method") or s.get("source_type"),
-                    "Connection": s.get("connection_status") or "not_checked",
-                    "HTTP": s.get("http_status") or "-",
-                    "Imported": s.get("imported_count", 0),
+                    "Source ID": str(s.get("source_id") or "-"),
+                    "Source Name": str(s.get("source_name") or s.get("name") or "-"),
+                    "Method": str(s.get("access_method") or s.get("source_type") or "-"),
+                    "Connection": str(s.get("connection_status") or "not_checked"),
+                    "HTTP": str(s.get("http_status") if s.get("http_status") is not None else "-"),
+                    "Imported": int(s.get("imported_count") or 0),
                     "Last Sync": str(s.get("last_sync_at") or s.get("last_checked_at") or "-")[:19],
-                    "Notes": (s.get("error_message") or "")[:90],
+                    "Notes": str(s.get("error_message") or "")[:90],
                 }
                 for s in reg_sources
             ]), use_container_width=True, hide_index=True)

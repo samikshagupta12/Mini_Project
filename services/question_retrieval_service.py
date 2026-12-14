@@ -14,7 +14,12 @@ import logging
 from typing import Dict, Any, List, Optional, Tuple
 
 from config.settings import CURRENT_AFFAIRS_FRESHNESS_DAYS
-from database.taxonomy import SHARED_TECH_SUBJECTS, get_category_for_field, DIFFICULTY_LEVELS
+from database.taxonomy import (
+    SHARED_TECH_SUBJECTS,
+    expand_field_aliases,
+    get_category_for_field,
+    DIFFICULTY_LEVELS,
+)
 from database.question_repository import (
     query_questions,
     count_questions,
@@ -61,7 +66,23 @@ def resolve_query_scope(
         question_types=question_types,
         is_active=True,
     )
-    if strict_count > 0 or field_category != "Technical and IT":
+    if field_category != "Technical and IT":
+        aliases = expand_field_aliases(specific_field)
+        if len(aliases) > 1:
+            alias_count = count_questions(
+                field_category=field_category,
+                specific_field=aliases,
+                subjects=subjects,
+                topics=topics if topics else None,
+                difficulties=difficulties,
+                question_types=question_types,
+                is_active=True,
+            )
+            if alias_count > strict_count:
+                return field_category, aliases, alias_count
+        return field_category, specific_field, strict_count
+
+    if strict_count > 0:
         return field_category, specific_field, strict_count
 
     cat_count = count_questions(

@@ -73,18 +73,12 @@ def build_filter_query(
             elif len(cleaned_cats) > 1:
                 query["field_category"] = {"$in": cleaned_cats}
 
-    # 1c. Specific Career Field Filter (preserves domain isolation while recognizing field synonyms)
+    # 1c. Specific Career Field Filter (preserves exact match for single-string contract)
     if specific_field:
         if isinstance(specific_field, str) and specific_field.strip() and specific_field != "All Fields":
-            aliases = expand_field_aliases(specific_field.strip())
-            query["specific_field"] = aliases[0] if len(aliases) == 1 else {"$in": aliases}
+            query["specific_field"] = specific_field.strip()
         elif isinstance(specific_field, (list, tuple)) and len(specific_field) > 0:
-            cleaned_fields: List[str] = []
-            for f in specific_field:
-                if f and f != "All Fields":
-                    for a in expand_field_aliases(f):
-                        if a not in cleaned_fields:
-                            cleaned_fields.append(a)
+            cleaned_fields = [f.strip() for f in specific_field if f and f != "All Fields"]
             if len(cleaned_fields) == 1:
                 query["specific_field"] = cleaned_fields[0]
             elif len(cleaned_fields) > 1:
