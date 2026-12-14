@@ -1,0 +1,65 @@
+[
+  {
+    "session_token": "OIF1VS-uj7PlaCnCgj2VHgEZ8FcLS7tfMeR6SJlmiG8",
+    "student_id": {
+      "$oid": "6affcd1ce32bc94abd429050"
+    },
+    "student_email": "alice6364@gmail.com",
+    "remember_me": true,
+    "is_active": false,
+    "created_at": {
+      "$date": "2026-11-20T04:31:24.304Z"
+    },
+    "expires_at": {
+      "$date": "2026-12-20T04:31:24.304Z"
+    },
+    "last_activity": {
+      "$date": "2026-11-20T08:01:07.803Z"
+    },
+    "_id": {
+      "$oid": "6affcd1ce32bc94abd429051"
+    }
+  },
+  {
+    "session_token": "DH-XyDeiiS7aP1xZVqsbBXonmyn5H53HorajbNnCibY",
+    "student_id": {
+      "$oid": "6affcd1ce32bc94abd429050"
+    },
+    "student_email": "alice6364@gmail.com",
+    "remember_me": true,
+    "is_active": false,
+    "created_at": {
+      "$date": "2026-11-20T08:11:37.608Z"
+    },
+    "expires_at": {
+      "$date": "2026-12-20T08:11:37.608Z"
+    },
+    "last_activity": {
+      "$date": "2026-11-20T09:46:08.455Z"
+    },
+    "_id": {
+      "$oid": "6b0000b91aa989136a748e78"
+    }
+  },
+  {
+    "session_token": "wdSEtyzUEY1hTq5CRyKCPfnE-XwPvGVz_BEadII3M98",
+    "student_id": {
+      "$oid": "6b001758018af39cfea9e5af"
+    },
+    "student_email": "d@a.n",
+    "remember_me": true,
+    "is_active": false,
+    "created_at": {
+      "$date": "2026-11-20T09:48:08.861Z"
+    },
+    "expires_at": {
+      "$date": "2026-12-20T09:48:08.861Z"
+    },
+    "last_activity": {
+      "$date": "2026-11-20T09:48:08.861Z"
+    },
+    "_id": {
+      "$oid": "6b001758018af39cfea9e5b0"
+    }
+  }
+]

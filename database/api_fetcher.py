@@ -892,6 +892,24 @@ def sync_dynamic_questions_to_db(amount: int = 15, difficulty: Optional[str] = N
             doc = dict(q)
             doc["created_at"] = now
             doc["updated_at"] = now
+            doc["is_active"] = True
+            if "subject" not in doc or not doc["subject"]:
+                # Map topic to subject
+                t = doc.get("topic", "")
+                if "Python" in t: doc["subject"] = "Python"
+                elif "Algorithm" in t or "Data Structure" in t: doc["subject"] = "Data Structures and Algorithms"
+                elif "Object" in t or "OOP" in t: doc["subject"] = "Object-Oriented Programming"
+                elif "Database" in t: doc["subject"] = "Database Management System"
+                elif "SQL" in t: doc["subject"] = "SQL"
+                elif "Operating" in t: doc["subject"] = "Operating System"
+                elif "Network" in t: doc["subject"] = "Computer Networks"
+                elif "Machine" in t: doc["subject"] = "Machine Learning"
+                elif "Data" in t: doc["subject"] = "Data Science"
+                else: doc["subject"] = "Computer Fundamentals"
+            if "correct_answer" not in doc and "answer" in doc:
+                doc["correct_answer"] = doc["answer"]
+            elif "answer" not in doc and "correct_answer" in doc:
+                doc["answer"] = doc["correct_answer"]
             questions_col.insert_one(doc)
             inserted_count += 1
         else:

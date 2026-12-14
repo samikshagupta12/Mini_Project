@@ -3,17 +3,18 @@ import streamlit as st
 from typing import Optional, Dict, Any
 
 
-from config.settings import USE_MOCK_DB
-
-
 def init_session_state():
     """Initializes all necessary Streamlit session state keys if not already set."""
     defaults = {
         "current_student": None,
         "current_admin": None,
         "is_admin": False,
-        "user_role": "guest",  # 'guest', 'student', or 'admin'
+        "is_evaluator": False,
+        "evaluator_archetype": None,
+        "evaluator_store": None,
+        "user_role": "guest",  # 'guest', 'student', 'evaluator', or 'admin'
         "active_email": "",
+        "active_session_token": None,
         "active_assessment": None,
         "latest_prediction": None,
         "practice_questions": [],
@@ -23,7 +24,10 @@ def init_session_state():
         "system_computation": None,
         "notification": None,
         "nav_category": "All Modules",
-        "demo_mode": USE_MOCK_DB,
+        "demo_mode": False,
+        "selected_category": None,
+        "selected_field": None,
+        "show_field_selector": False,
     }
     for key, val in defaults.items():
         if key not in st.session_state:
@@ -46,12 +50,52 @@ def get_current_student() -> Optional[Dict[str, Any]]:
 
 
 def set_current_student(student: Dict[str, Any]):
-    """Sets the active student in session state."""
+    """Sets the active student in session state and restores last selected interview field."""
     st.session_state.current_student = student
     st.session_state.active_email = student.get("email", "")
     st.session_state.user_role = "student"
     st.session_state.is_admin = False
     st.session_state.current_admin = None
+    st.session_state.is_evaluator = False
+    st.session_state.evaluator_archetype = None
+    st.session_state.evaluator_store = None
+    # Restore last selected interview field saved in MongoDB student profile
+    sel_cat = student.get("selected_category")
+    sel_field = student.get("selected_field")
+    st.session_state.selected_category = sel_cat
+    st.session_state.selected_field = sel_field
+    st.session_state.show_field_selector = not bool(sel_cat and sel_field)
+
+
+def get_active_career_field():
+    """Returns tuple (selected_category, selected_field) from active session or student profile."""
+    cat = st.session_state.get("selected_category")
+    fld = st.session_state.get("selected_field")
+    if (not cat or not fld) and st.session_state.get("current_student"):
+        stu = st.session_state.current_student
+        cat = cat or stu.get("selected_category")
+        fld = fld or stu.get("selected_field")
+    return cat, fld
+
+
+def set_active_career_field(category: Optional[str], field: Optional[str]):
+    """Updates active career field in session state and mirrors on current_student dict."""
+    st.session_state.selected_category = category
+    st.session_state.selected_field = field
+    st.session_state.show_field_selector = not bool(category and field)
+    if st.session_state.get("current_student") is not None:
+        st.session_state.current_student["selected_category"] = category
+        st.session_state.current_student["selected_field"] = field
+
+
+def get_active_session_token() -> Optional[str]:
+    """Returns the currently active session token."""
+    return st.session_state.get("active_session_token")
+
+
+def set_active_session_token(token: Optional[str]):
+    """Sets the active session token in session state."""
+    st.session_state.active_session_token = token
 
 
 def get_current_admin() -> Optional[Dict[str, Any]]:
@@ -73,25 +117,97 @@ def set_current_admin(admin_doc: Dict[str, Any]):
     st.session_state.active_email = admin_doc.get("email", "")
 
 
+def is_evaluator_mode() -> bool:
+    """Returns True if an isolated Evaluator Testing Mode session is active."""
+    return bool(
+        st.session_state.get("is_evaluator", False)
+        and st.session_state.get("evaluator_store") is not None
+    )
+
+
+def get_evaluator_store() -> Optional[Dict[str, Any]]:
+    """Returns the active in-memory evaluator store dict (isolated from MongoDB)."""
+    if is_evaluator_mode():
+        return st.session_state.get("evaluator_store")
+    return None
+
+
+def set_evaluator_session(archetype_key: str, profile_doc: Dict[str, Any], eval_store: Dict[str, Any]):
+    """Starts an isolated evaluator session without writing fake records to MongoDB."""
+    st.session_state.current_student = profile_doc
+    st.session_state.active_email = profile_doc.get("email", "")
+    st.session_state.is_evaluator = True
+    st.session_state.evaluator_archetype = archetype_key
+    st.session_state.evaluator_store = eval_store
+    st.session_state.user_role = "evaluator"
+    st.session_state.is_admin = False
+    st.session_state.current_admin = None
+    st.session_state.active_session_token = None
+    st.session_state.selected_category = profile_doc.get("selected_category")
+    st.session_state.selected_field = profile_doc.get("selected_field")
+    st.session_state.show_field_selector = False
+
+
+def clear_evaluator_session():
+    """Exits Evaluator Testing Mode cleanly and returns to the normal login portal."""
+    st.session_state.is_evaluator = False
+    st.session_state.evaluator_archetype = None
+    st.session_state.evaluator_store = None
+    st.session_state.current_student = None
+    st.session_state.active_email = ""
+    st.session_state.active_session_token = None
+    st.session_state.active_assessment = None
+    st.session_state.latest_prediction = None
+    st.session_state.practice_questions = []
+    st.session_state.practice_revealed = {}
+    st.session_state.active_practice_test = None
+    st.session_state.practice_test_submitted = False
+    st.session_state.practice_test_results = None
+    st.session_state.system_computation = None
+    st.session_state.selected_category = None
+    st.session_state.selected_field = None
+    st.session_state.show_field_selector = False
+    st.session_state.user_role = "guest"
+    st.session_state.current_page = "Login / Register"
+
+
 def get_user_role() -> str:
-    """Returns the active user role ('guest', 'student', or 'admin')."""
+    """Returns the active user role ('guest', 'student', 'evaluator', or 'admin')."""
     if is_admin_logged_in():
         return "admin"
+    if is_evaluator_mode():
+        return "evaluator"
     if get_current_student() is not None:
         return "student"
     return "guest"
 
 
 def clear_current_student():
-    """Logs out or clears the current active student session."""
+    """Logs out or clears the current active student session and invalidates session token."""
+    token = st.session_state.get("active_session_token")
+    student = st.session_state.get("current_student")
+    if token or student:
+        try:
+            from utils.auth import invalidate_user_session
+            invalidate_user_session(
+                session_token=token,
+                student_id=student.get("_id") if student else None
+            )
+        except Exception:
+            pass
+
     st.session_state.current_student = None
     st.session_state.active_email = ""
+    st.session_state.active_session_token = None
     st.session_state.active_assessment = None
     st.session_state.latest_prediction = None
     st.session_state.practice_questions = []
     st.session_state.practice_revealed = {}
     st.session_state.system_computation = None
     st.session_state.user_role = "guest"
+    st.session_state.selected_category = None
+    st.session_state.selected_field = None
+    st.session_state.show_field_selector = False
     st.session_state.current_page = "Login / Register"
 
 
@@ -105,5 +221,6 @@ def clear_admin_session():
 
 def clear_all_sessions():
     """Clears all session states and resets to default login view."""
+    clear_evaluator_session()
     clear_current_student()
     clear_admin_session()

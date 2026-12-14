@@ -1,15 +1,18 @@
 """
-MongoDB Connection Manager with Dual-Mode Architecture:
-Mode 1: In-Memory Demo Mode (mongomock) - Default, Zero Installation Required.
-Mode 2: Real MongoDB Mode (Local mongod or MongoDB Atlas) - Permanent Disk Storage.
-Ensures zero crashes, automatic mock data seeding, non-blocking diagnostics, and safe fallbacks.
+Real MongoDB Connection Manager.
+Establishes and maintains a singleton connection to Real MongoDB (local mongod or MongoDB Atlas).
+Verifies connectivity via ping, initializes indexes, and handles connection failures
+strictly without falling back to mock databases, demo mode, or flat JSON files.
+Preserves existing student accounts and assessment records permanently.
 """
+import os
+import json
 import logging
 from typing import Optional, Tuple, Dict, Any
 from pymongo import MongoClient
 from pymongo.database import Database
-from pymongo.errors import ConnectionFailure, ServerSelectionTimeoutError
-from config.settings import MONGODB_URI, MONGODB_DATABASE, USE_MOCK_DB, DEMO_MODE
+from pymongo.errors import ConnectionFailure, ServerSelectionTimeoutError, ConfigurationError
+from config.settings import MONGODB_URI, MONGODB_DATABASE
 
 logger = logging.getLogger(__name__)
 
@@ -21,278 +24,284 @@ __all__ = [
     "reset_connection",
     "test_and_set_mongo_uri",
     "get_beginner_connection_guide",
+    "migrate_existing_records_if_needed",
 ]
 
-# Global client singletons
-_real_client: Optional[MongoClient] = None
-_mock_client: Optional[Any] = None
-_active_client: Optional[Any] = None
-_active_database: Optional[Database] = None
-_is_mock: bool = True
+# Path to persist custom runtime URI config
+DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+RUNTIME_CONFIG_PATH = os.path.join(DATA_DIR, "runtime_config.json")
+
+# Global client and database singletons
+_mongo_client: Optional[MongoClient] = None
+_mongo_database: Optional[Database] = None
+_active_uri: Optional[str] = None
 _last_error_message: str = ""
-_real_mongo_attempted: bool = False
-_real_mongo_failed: bool = False
-_custom_uri: Optional[str] = None
+_real_mongo_connected: bool = False
+_migrated_existing_data: bool = False
+
+
+def _load_runtime_config():
+    """Restores custom MongoDB URI configured by user across application restarts."""
+    global _active_uri
+    if os.path.exists(RUNTIME_CONFIG_PATH):
+        try:
+            with open(RUNTIME_CONFIG_PATH, "r", encoding="utf-8") as f:
+                cfg = json.load(f)
+                saved_uri = cfg.get("custom_mongo_uri")
+                if saved_uri and isinstance(saved_uri, str) and saved_uri.strip():
+                    _active_uri = saved_uri.strip()
+                    logger.info("Loaded custom MongoDB URI configuration from runtime config.")
+        except Exception as e:
+            logger.warning(f"Could not read runtime config: {e}")
+
+
+def _save_runtime_config(custom_uri: Optional[str]):
+    """Persists custom MongoDB URI to disk so restarts preserve connection settings."""
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(RUNTIME_CONFIG_PATH, "w", encoding="utf-8") as f:
+            json.dump({"custom_mongo_uri": custom_uri or ""}, f, indent=2)
+    except Exception as e:
+        logger.warning(f"Could not save runtime config: {e}")
+
+
+# Initialize saved runtime config on module load
+_load_runtime_config()
 
 
 def _get_target_uri() -> str:
-    """Returns custom runtime URI if specified, else MONGODB_URI from settings."""
-    global _custom_uri
+    """Returns active runtime URI if specified, else MONGODB_URI from environment."""
+    global _active_uri
     try:
         import streamlit as st
-        return st.session_state.get("custom_mongo_uri", _custom_uri or MONGODB_URI)
+        session_uri = st.session_state.get("custom_mongo_uri")
+        if session_uri and isinstance(session_uri, str) and session_uri.strip():
+            return session_uri.strip()
     except Exception:
-        return _custom_uri or MONGODB_URI
+        pass
+    return _active_uri or MONGODB_URI
 
 
-def _auto_seed_mock_db(mock_client_instance):
-    """Automatically seeds initial questions into the mock database so features work out of the box."""
+def migrate_existing_records_if_needed(db: Database):
+    """
+    Safely migrates existing student accounts and assessment records into real MongoDB
+    if the MongoDB collections are currently empty. Ensures no data is ever lost.
+    """
+    global _migrated_existing_data
+    if _migrated_existing_data:
+        return
+
+    store_dir = os.path.join(DATA_DIR, "db_store")
+    if not os.path.exists(store_dir):
+        _migrated_existing_data = True
+        return
+
     try:
-        from database.seed_questions import SEED_QUESTIONS
-        from datetime import datetime, timezone
-        db = mock_client_instance[MONGODB_DATABASE]
-        col = db["interview_questions"]
-        if col.count_documents({}) == 0:
-            now = datetime.now(timezone.utc)
-            docs = []
-            for item in SEED_QUESTIONS:
-                doc = dict(item)
-                doc["created_at"] = now
-                doc["updated_at"] = now
-                docs.append(doc)
-            col.insert_many(docs)
-            logger.info(f"Auto-seeded {len(docs)} foundational questions into in-memory mock database.")
+        import bson.json_util
+        # 1. Migrate Students if collection is empty
+        students_file = os.path.join(store_dir, "students.json")
+        if os.path.exists(students_file) and db["students"].count_documents({}) == 0:
+            with open(students_file, "r", encoding="utf-8") as f:
+                content = f.read().strip()
+                if content:
+                    docs = bson.json_util.loads(content)
+                    if docs:
+                        db["students"].insert_many(docs)
+                        logger.info(f"Safely preserved and migrated {len(docs)} student records into Real MongoDB.")
+
+        # 2. Migrate User Sessions if collection is empty
+        sessions_file = os.path.join(store_dir, "user_sessions.json")
+        if os.path.exists(sessions_file) and db["user_sessions"].count_documents({}) == 0:
+            with open(sessions_file, "r", encoding="utf-8") as f:
+                content = f.read().strip()
+                if content:
+                    docs = bson.json_util.loads(content)
+                    if docs:
+                        db["user_sessions"].insert_many(docs)
+                        logger.info(f"Safely preserved and migrated {len(docs)} user session records into Real MongoDB.")
+
+        # 3. Migrate Assessments if collection is empty
+        assessments_file = os.path.join(store_dir, "assessments.json")
+        if os.path.exists(assessments_file) and db["assessments"].count_documents({}) == 0:
+            with open(assessments_file, "r", encoding="utf-8") as f:
+                content = f.read().strip()
+                if content:
+                    docs = bson.json_util.loads(content)
+                    if docs:
+                        db["assessments"].insert_many(docs)
+                        logger.info(f"Safely preserved and migrated {len(docs)} assessment records into Real MongoDB.")
+
+        _migrated_existing_data = True
     except Exception as e:
-        logger.warning(f"Note on mock database auto-seeding: {e}")
-
-
-def _get_or_create_mock_client():
-    """Initializes and returns the singleton in-memory mongomock client."""
-    global _mock_client
-    if _mock_client is None:
-        try:
-            import mongomock
-            _mock_client = mongomock.MongoClient()
-            _auto_seed_mock_db(_mock_client)
-            logger.info("Initialized singleton mongomock in-memory database.")
-        except ImportError:
-            logger.error("mongomock package not found. Please install mongomock.")
-            return None
-    return _mock_client
-
-
-def get_beginner_connection_guide(target_uri: Optional[str] = None) -> Dict[str, Any]:
-    """Translates database connection failures into plain-language troubleshooting steps."""
-    uri = target_uri or _get_target_uri()
-    host_clean = uri.split("@")[-1].split("/")[0] if "@" in uri else uri.replace("mongodb://", "")
-    return {
-        "title": "Cannot Connect to Real MongoDB",
-        "what_happened": f"The application attempted to connect to '{host_clean}', but received no response within 2.0 seconds.",
-        "why_it_happened": (
-            "The MongoDB database service (mongod) is not running on your computer, "
-            "or the network connection to the database was refused."
-        ),
-        "windows_steps": [
-            "1. Press Win + R, type 'services.msc', and verify if 'MongoDB Server' is running.",
-            "2. Or open PowerShell as Administrator and run: net start MongoDB",
-            "3. Or start the daemon manually: mongod --dbpath C:\\data\\db",
-        ],
-        "mac_steps": [
-            "1. Open Terminal and run: brew services start mongodb-community",
-            "2. Or start directly: mongod --config /usr/local/etc/mongod.conf",
-        ],
-        "linux_steps": [
-            "1. Open Terminal and run: sudo systemctl start mongod",
-            "2. Verify status: sudo systemctl status mongod",
-        ],
-        "cloud_atlas_tip": (
-            "Using MongoDB Atlas (Cloud)? Paste your mongodb+srv:// connection string in the connection "
-            "expander above or in your .env file, and ensure your current IP address is whitelisted in Atlas Network Access."
-        ),
-        "demo_mode_solution": (
-            "No MongoDB installed? You do NOT need MongoDB to use this system! "
-            "Demo Mode runs 100% in-memory using mongomock with all features enabled."
-        ),
-    }
+        logger.warning(f"Note during data preservation check: {e}")
+        _migrated_existing_data = True
 
 
 def get_mongo_client(
     uri: Optional[str] = None,
     force_new: bool = False,
-    use_mock: Optional[bool] = None
+    timeout_ms: int = 2000,
+    **kwargs
 ) -> Tuple[Optional[MongoClient], bool, str]:
     """
-    Returns an active MongoDB client instance.
-    Defaults to In-Memory Demo Mode (mongomock) for zero-setup execution.
-    If Real MongoDB is requested and offline, safely falls back to Demo Mode with clear notification.
-    Returns: (client, is_mock, status_message)
+    Establishes and returns the singleton Real MongoDB client.
+    Verifies connectivity using a real ping command.
+    Strictly avoids mock databases or silent fallbacks.
+    Returns: (client, is_mock=False, status_message)
     """
-    global _real_client, _mock_client, _active_client, _is_mock
-    global _last_error_message, _real_mongo_attempted, _real_mongo_failed
+    global _mongo_client, _mongo_database, _last_error_message, _real_mongo_connected
 
-    # Determine desired mode
-    if use_mock is not None:
-        desired_mock = use_mock
-    else:
-        try:
-            import streamlit as st
-            desired_mock = st.session_state.get("demo_mode", None)
-        except Exception:
-            desired_mock = None
+    target_uri = (uri or _get_target_uri()).strip()
 
-        if desired_mock is None:
-            if _custom_uri is not None and not _is_mock and _real_client is not None:
-                desired_mock = False
-            else:
-                desired_mock = USE_MOCK_DB
-
-    target_uri = uri or _get_target_uri()
-
-    # 1. DEMO MODE REQUESTED (DEFAULT)
-    if desired_mock:
-        mock_c = _get_or_create_mock_client()
-        if mock_c is not None:
-            _active_client = mock_c
-            _is_mock = True
-            _last_error_message = ""
-            msg = "Demo Mode Active: Running with in-memory mock database (no MongoDB installation required)."
-            return _active_client, True, msg
-        else:
-            return None, False, "mongomock package unavailable."
-
-    # 2. REAL MONGODB REQUESTED
-    _real_mongo_attempted = True
-    if _real_client is not None and not force_new and not _is_mock:
-        return _real_client, False, f"Connected to Real MongoDB ({MONGODB_DATABASE})"
+    # Reuse existing active client if already connected and not forcing new
+    if _mongo_client is not None and not force_new and _real_mongo_connected:
+        return _mongo_client, False, f"Connected to Real MongoDB ({MONGODB_DATABASE})"
 
     try:
-        logger.info(f"Connecting to Real MongoDB at {target_uri}...")
-        client = MongoClient(target_uri, serverSelectionTimeoutMS=2000)
-        # Ping command to ensure live communication
+        logger.info(f"Establishing Real MongoDB connection to {target_uri}...")
+        client = MongoClient(
+            target_uri,
+            serverSelectionTimeoutMS=timeout_ms,
+            connectTimeoutMS=timeout_ms,
+            socketTimeoutMS=5000,
+        )
+
+        # Real verification using ping command
         client.admin.command("ping")
-        
-        _real_client = client
-        _active_client = client
-        _is_mock = False
-        _real_mongo_failed = False
+
+        _mongo_client = client
+        _mongo_database = client[MONGODB_DATABASE]
+        _real_mongo_connected = True
         _last_error_message = ""
-        
-        host_name = target_uri.split("@")[-1].split("/")[0] if "@" in target_uri else target_uri.replace("mongodb://", "")
-        msg = f"Connected to Real MongoDB at {host_name} (Database: {MONGODB_DATABASE})"
+
+        # Initialize indexes on first connect
+        try:
+            from database.collections import init_db_indexes
+            init_db_indexes(_mongo_database)
+        except Exception as idx_err:
+            logger.warning(f"Index initialization warning: {idx_err}")
+
+        # Ensure existing student data is preserved
+        migrate_existing_records_if_needed(_mongo_database)
+
+        host_part = target_uri.split("@")[-1].split("/")[0] if "@" in target_uri else target_uri.replace("mongodb://", "").replace("mongodb+srv://", "")
+        msg = f"Connected to Real MongoDB at '{host_part}' (Database: '{MONGODB_DATABASE}'). Permanent storage active."
         logger.info(msg)
-        return _active_client, False, msg
+        return _mongo_client, False, msg
 
     except (ConnectionFailure, ServerSelectionTimeoutError) as e:
-        _real_client = None
-        _real_mongo_failed = True
-        host_name = target_uri.split("@")[-1].split("/")[0] if "@" in target_uri else target_uri.replace("mongodb://", "")
-        err_msg = f"Cannot connect to Real MongoDB at '{host_name}'. Service is offline or unreachable."
-        _last_error_message = f"{err_msg} Details: {str(e)}"
-        logger.warning(f"{_last_error_message} Safely activating Demo Mode (mongomock).")
+        _mongo_client = None
+        _mongo_database = None
+        _real_mongo_connected = False
+        host_clean = target_uri.split("@")[-1].split("/")[0] if "@" in target_uri else target_uri.replace("mongodb://", "").replace("mongodb+srv://", "")
+        err_msg = f"Cannot connect to Real MongoDB at '{host_clean}'. Service is offline or unreachable."
+        _last_error_message = f"{err_msg} (Details: {str(e)})"
+        logger.error(_last_error_message)
+        # Handle connection failure WITHOUT switching to another database
+        return None, False, err_msg
 
-        # Graceful fallback: Do NOT crash or block. Provide working mock client
-        mock_c = _get_or_create_mock_client()
-        _active_client = mock_c
-        _is_mock = True
-        return _active_client, True, f"{err_msg} -> Running in In-Memory Demo Mode."
+    except ConfigurationError as e:
+        _mongo_client = None
+        _mongo_database = None
+        _real_mongo_connected = False
+        err_msg = f"Invalid MongoDB connection configuration or URI: {str(e)}"
+        _last_error_message = err_msg
+        logger.error(err_msg)
+        return None, False, err_msg
 
     except Exception as e:
-        _real_client = None
-        _real_mongo_failed = True
+        _mongo_client = None
+        _mongo_database = None
+        _real_mongo_connected = False
         err_msg = f"Unexpected error connecting to Real MongoDB: {str(e)}"
         _last_error_message = err_msg
         logger.error(err_msg)
-
-        mock_c = _get_or_create_mock_client()
-        _active_client = mock_c
-        _is_mock = True
-        return _active_client, True, f"{err_msg} -> Running in In-Memory Demo Mode."
+        return None, False, err_msg
 
 
-def get_database(db_name: Optional[str] = None, use_mock: Optional[bool] = None) -> Optional[Database]:
-    """Retrieves the active database handle (real or mock)."""
-    global _active_database
-    client, is_mock, msg = get_mongo_client(use_mock=use_mock)
+def get_database(db_name: Optional[str] = None, **kwargs) -> Optional[Database]:
+    """
+    Returns the active Real MongoDB Database instance.
+    Returns None if MongoDB is disconnected.
+    """
+    global _mongo_database
+    client, _, _ = get_mongo_client()
     if client is None:
         return None
     target_db_name = db_name or MONGODB_DATABASE
-    _active_database = client[target_db_name]
-    return _active_database
+    _mongo_database = client[target_db_name]
+    return _mongo_database
 
 
-def check_connection(use_mock: Optional[bool] = None) -> Tuple[bool, bool, str]:
+def check_connection(**kwargs) -> Tuple[bool, bool, str]:
     """
-    Checks database connectivity.
-    Returns: (is_available, is_mock, status_message)
+    Verifies real MongoDB connectivity using ping.
+    Returns: (is_connected: bool, is_mock: bool = False, message: str)
     """
-    client, is_mock, msg = get_mongo_client(use_mock=use_mock)
+    client, is_mock, msg = get_mongo_client()
     if client is None:
         return False, False, msg
-    return True, is_mock, msg
+    return True, False, msg
 
 
-def get_connection_details(use_mock: Optional[bool] = None) -> Dict[str, Any]:
+def get_connection_details(**kwargs) -> Dict[str, Any]:
     """
-    Returns structured connection metadata for the UI:
-    Real Connected, Demo Mode, or Real Failed with Demo Fallback.
+    Returns structured connection metadata for the UI and diagnostics.
+    Reflects genuine Real MongoDB connectivity status.
     """
-    global _real_mongo_failed, _last_error_message, _real_mongo_attempted
-    client, is_mock, msg = get_mongo_client(use_mock=use_mock)
+    global _last_error_message, _real_mongo_connected
+    client, is_mock, msg = get_mongo_client()
     target_uri = _get_target_uri()
-    target_host = target_uri.split("@")[-1].split("/")[0] if "@" in target_uri else target_uri.replace("mongodb://", "")
+    host_clean = target_uri.split("@")[-1].split("/")[0] if "@" in target_uri else target_uri.replace("mongodb://", "").replace("mongodb+srv://", "")
 
-    # REAL MONGODB CONNECTED & PERSISTENT
-    if client is not None and not is_mock:
+    if client is not None and _real_mongo_connected:
         return {
             "is_connected": True,
             "is_mock": False,
             "is_permanent": True,
             "status": "connected",
-            "badge_text": "🟢 Real MongoDB (Persistent Storage Active)",
+            "badge_text": "🟢 Real MongoDB (Permanent Storage Active)",
             "status_label": "Connected to Real MongoDB",
             "status_color": "green",
-            "host": target_host,
+            "host": host_clean,
             "database": MONGODB_DATABASE,
+            "uri": target_uri,
             "message": msg,
             "storage_warning": None,
-            "real_mongo_failed": False,
-            "instructions": f"Connected to active MongoDB at {target_host} ({MONGODB_DATABASE}). All user profiles, assessments, and roadmaps persist permanently to disk.",
+            "instructions": f"Connected to active MongoDB database '{MONGODB_DATABASE}' at {host_clean}. All questions, student accounts, practice sessions, and assessments are permanently persisted.",
+            "mode_name": "Real MongoDB",
+            "error": None,
             "beginner_guide": None,
-            "mode_name": "Real MongoDB (Persistent)",
         }
 
-    # DEMO MODE ACTIVE (EITHER BY DEFAULT OR FALLBACK)
+    # Disconnected state: Handle failure cleanly without mock fallback
     guide = get_beginner_connection_guide(target_uri)
-    if _real_mongo_failed:
-        badge = "⚠️ Real MongoDB Offline -> Demo Mode Active"
-        storage_warn = "⚠️ Real MongoDB is unreachable. The application is running in In-Memory Demo Mode. Records will not persist to disk after server shutdown."
-    else:
-        badge = "🟡 Demo Mode (In-Memory Database Active)"
-        storage_warn = "ℹ️ Running in Demo Mode (In-Memory). No MongoDB installation required! Data is held in-memory for this session."
-
     return {
-        "is_connected": True,
-        "is_mock": True,
-        "is_permanent": False,
-        "status": "mock",
-        "badge_text": badge,
-        "status_label": "In-Memory Simulation (mongomock Active)",
-        "status_color": "orange",
-        "host": "In-Memory RAM (mongomock)",
+        "is_connected": False,
+        "is_mock": False,
+        "is_permanent": True,
+        "status": "disconnected",
+        "badge_text": "🔴 Real MongoDB Disconnected",
+        "status_label": "MongoDB Server Offline or Unreachable",
+        "status_color": "red",
+        "host": host_clean,
         "database": MONGODB_DATABASE,
+        "uri": target_uri,
         "message": msg,
-        "storage_warning": storage_warn,
-        "real_mongo_failed": _real_mongo_failed,
-        "real_mongo_error": _last_error_message,
-        "instructions": "Operating in Demo Mode with in-memory storage. All 10 modules function normally without requiring MongoDB installation.",
+        "storage_warning": "⚠️ Real MongoDB is offline. Please start your local MongoDB daemon or provide a valid MongoDB Atlas connection string.",
+        "instructions": "Real MongoDB integration is required. The system does not use mock databases, demo mode, or flat JSON files.",
+        "mode_name": "Real MongoDB",
+        "error": _last_error_message or msg,
         "beginner_guide": guide,
-        "mode_name": "Demo Mode (In-Memory)",
     }
 
 
 def test_and_set_mongo_uri(custom_uri: str) -> Tuple[bool, str]:
-    """Tests connection to a specified MongoDB URI and switches to it if successful."""
-    global _custom_uri, _real_client, _active_client, _active_database, _is_mock, _real_mongo_failed, _last_error_message
+    """
+    Tests connection to a specified MongoDB URI using ping, switches to it if successful,
+    and persists the configuration across application restarts.
+    """
+    global _active_uri, _mongo_client, _mongo_database, _real_mongo_connected, _last_error_message
     if not custom_uri or not isinstance(custom_uri, str):
         return False, "URI cannot be empty or invalid."
     clean_uri = custom_uri.strip()
@@ -302,31 +311,37 @@ def test_and_set_mongo_uri(custom_uri: str) -> Tuple[bool, str]:
     try:
         test_client = MongoClient(clean_uri, serverSelectionTimeoutMS=2500)
         test_client.admin.command("ping")
-        _custom_uri = clean_uri
-        _real_client = test_client
-        _active_client = test_client
-        _active_database = test_client[MONGODB_DATABASE]
-        _is_mock = False
-        _real_mongo_failed = False
+
+        # Connection verified successfully
+        _active_uri = clean_uri
+        _mongo_client = test_client
+        _mongo_database = test_client[MONGODB_DATABASE]
+        _real_mongo_connected = True
         _last_error_message = ""
-        
-        # Save to Streamlit session state if available
+
+        # Persist to disk so restarts preserve URI
+        _save_runtime_config(clean_uri)
+
+        # Store in Streamlit session state if available
         try:
             import streamlit as st
             st.session_state["custom_mongo_uri"] = clean_uri
-            st.session_state["demo_mode"] = False
         except Exception:
             pass
 
-        # Ensure collections & indexes exist on the new database
+        # Initialize indexes on new database
         try:
             from database.collections import init_db_indexes
-            init_db_indexes(_active_database)
+            init_db_indexes(_mongo_database)
         except Exception as e:
             logger.warning(f"Index initialization on custom database: {e}")
 
+        # Preserve student records if needed
+        migrate_existing_records_if_needed(_mongo_database)
+
         host_part = clean_uri.split("@")[-1].split("/")[0] if "@" in clean_uri else clean_uri.replace("mongodb://", "").replace("mongodb+srv://", "")
-        return True, f"Successfully connected to MongoDB at '{host_part}'!"
+        return True, f"Successfully connected to Real MongoDB at '{host_part}' (Database: '{MONGODB_DATABASE}')!"
+
     except Exception as e:
         return False, f"Connection failed: {str(e)}"
 
@@ -336,24 +351,51 @@ test_and_set_mongo_uri.__test__ = False
 
 
 def reset_connection(reset_custom_uri: bool = False):
-    """Resets cached client connections."""
-    global _real_client, _active_client, _active_database, _is_mock, _last_error_message, _real_mongo_failed, _custom_uri
-    if _real_client is not None:
+    """Closes and resets the cached MongoDB client singleton."""
+    global _mongo_client, _mongo_database, _real_mongo_connected, _last_error_message, _active_uri
+    if _mongo_client is not None:
         try:
-            _real_client.close()
+            _mongo_client.close()
         except Exception:
             pass
-    _real_client = None
-    _active_client = None
-    _active_database = None
-    if reset_custom_uri:
-        _custom_uri = None
-
-    try:
-        import streamlit as st
-        _is_mock = st.session_state.get("demo_mode", USE_MOCK_DB)
-    except Exception:
-        _is_mock = USE_MOCK_DB
-
+    _mongo_client = None
+    _mongo_database = None
+    _real_mongo_connected = False
     _last_error_message = ""
-    _real_mongo_failed = False
+    if reset_custom_uri:
+        _active_uri = None
+        _save_runtime_config(None)
+
+
+def get_beginner_connection_guide(target_uri: Optional[str] = None) -> Dict[str, Any]:
+    """Provides straightforward troubleshooting instructions for connecting to Real MongoDB."""
+    uri = target_uri or _get_target_uri()
+    host_clean = uri.split("@")[-1].split("/")[0] if "@" in uri else uri.replace("mongodb://", "").replace("mongodb+srv://", "")
+    return {
+        "title": "Real MongoDB Connection Guide",
+        "what_happened": f"The application attempted to establish a real connection to '{host_clean}', but the MongoDB service did not respond.",
+        "why_it_happened": (
+            "The MongoDB database daemon (mongod) is not running on your local machine, "
+            "or the network connection to your MongoDB Atlas cluster was refused or timed out."
+        ),
+        "windows_steps": [
+            "1. Press Win + R, type 'services.msc', find 'MongoDB Server', and click 'Start'.",
+            "2. Or open PowerShell / CMD as Administrator and run: net start MongoDB",
+            "3. Or run the daemon directly: mongod --dbpath C:\\data\\db",
+        ],
+        "mac_steps": [
+            "1. Open Terminal and start MongoDB Community: brew services start mongodb-community",
+            "2. Or run directly: mongod --config /usr/local/etc/mongod.conf",
+        ],
+        "linux_steps": [
+            "1. Open Terminal and start the daemon: sudo systemctl start mongod",
+            "2. Check service status: sudo systemctl status mongod",
+        ],
+        "atlas_instructions": [
+            "1. Create a free M0 cluster at https://www.mongodb.com/cloud/atlas",
+            "2. Under 'Network Access', add your current IP address (or 0.0.0.0/0 for testing).",
+            "3. Under 'Database Access', create a database user with password.",
+            "4. Copy your connection string (mongodb+srv://<username>:<password>@cluster0.mongodb.net/?retryWrites=true&w=majority).",
+            "5. Paste it in your .env file as MONGODB_URI or enter it in the connection box in the sidebar.",
+        ],
+    }

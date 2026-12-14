@@ -5,6 +5,9 @@ import logging
 from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
+from ml.compat import ensure_sklearn_compat, get_decision_tree_classifier_class
+ensure_sklearn_compat()
+
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.model_selection import train_test_split, StratifiedKFold, cross_validate
 from sklearn.metrics import (
@@ -120,7 +123,8 @@ def train_decision_tree_model(save: bool = True, num_samples: int = 800) -> dict
     )
 
     # 2. Decision Tree Classifier with moderate depth to prevent overfitting
-    clf = DecisionTreeClassifier(
+    TreeClf = get_decision_tree_classifier_class()
+    clf = TreeClf(
         criterion="gini",
         max_depth=6,
         min_samples_split=12,

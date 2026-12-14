@@ -4,7 +4,14 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 from database.collections import get_assessments_collection, to_object_id
-from utils.session_manager import get_current_student
+from database.taxonomy import is_technical_ml_field
+from database.question_service import get_student_practice_analytics, get_student_practice_history
+from utils.session_manager import (
+    get_current_student,
+    get_active_career_field,
+    is_evaluator_mode,
+    get_evaluator_store,
+)
 from ml.model_evaluation import get_evaluation_metrics
 from utils.helpers import get_status_color
 
@@ -14,27 +21,101 @@ plt.rcParams["font.sans-serif"] = "DejaVu Sans"
 plt.rcParams["font.size"] = 10
 
 
-def render_performance_analytics_page():
-    st.title("📊 Performance Analytics & Visualizations")
-    st.write("Comprehensive data visualizations evaluating topic proficiencies, longitudinal progress, and machine learning diagnostics.")
+def _render_domain_analytics(current_student: dict, active_cat: str, active_field: str):
+    """Renders Matplotlib analytics charts specifically for the active career field's MongoDB practice history."""
+    st.title(f"📊 Performance Analytics: {active_field}")
+    st.write(f"Visual analytics built from your Real MongoDB practice sessions in **{active_field}** ({active_cat}).")
 
+    student_id = to_object_id(current_student.get("_id"))
+    p_analytics = get_student_practice_analytics(student_id, specific_field=active_field)
+    p_history = get_student_practice_history(student_id, limit=20, specific_field=active_field)
+
+    if p_analytics["total_sessions"] == 0:
+        st.info(f"ℹ️ Complete at least one practice test in **{active_field}** to generate field analytics.")
+        if st.button(f"🎯 Start Practicing {active_field}"):
+            st.session_state.current_page = "Interview Question Generator"
+            st.rerun()
+        return
+
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric("Field Sessions", p_analytics["total_sessions"])
+    k2.metric("Questions Practiced", p_analytics["total_questions"])
+    k3.metric("Strong / Correct", p_analytics["total_correct"])
+    k4.metric("Overall Accuracy", f"{p_analytics['overall_accuracy']}%")
+    st.divider()
+
+    c1, c2 = st.columns(2)
+    with c1:
+        topic_perf = p_analytics.get("topic_performance", {})
+        if topic_perf:
+            sorted_tp = sorted(topic_perf.items(), key=lambda x: x[1]["accuracy"])
+            t_names = [x[0][:28] for x in sorted_tp]
+            t_accs = [x[1]["accuracy"] for x in sorted_tp]
+            t_cols = ["#2ECC71" if a >= 75 else ("#F39C12" if a >= 50 else "#E74C3C") for a in t_accs]
+
+            fig, ax = plt.subplots(figsize=(6.5, 4.2))
+            ax.barh(range(len(t_names)), t_accs, color=t_cols, edgecolor="#2C3E50")
+            ax.set_yticks(range(len(t_names)))
+            ax.set_yticklabels(t_names, fontsize=8)
+            ax.set_xlim(0, 105)
+            ax.set_xlabel("Accuracy (%)")
+            ax.set_title(f"{active_field} — Topic Accuracy (%)", fontweight="bold")
+            ax.grid(axis="x", linestyle=":", alpha=0.6)
+            plt.tight_layout()
+            st.pyplot(fig)
+            plt.close(fig)
+
+    with c2:
+        if p_history:
+            rev = list(reversed(p_history))
+            x_labels = [f"S{i+1}" for i in range(len(rev))]
+            y_vals = [s.get("percentage", 0) for s in rev]
+            fig2, ax2 = plt.subplots(figsize=(6.5, 4.2))
+            ax2.plot(x_labels, y_vals, marker="o", color="#3498DB", linewidth=2.5)
+            ax2.set_ylim(0, 105)
+            ax2.set_ylabel("Session Score (%)")
+            ax2.set_title(f"{active_field} — Practice Progress Over Time", fontweight="bold")
+            ax2.grid(True, linestyle=":", alpha=0.6)
+            plt.tight_layout()
+            st.pyplot(fig2)
+            plt.close(fig2)
+
+
+def render_performance_analytics_page():
     current_student = get_current_student()
     if not current_student:
+        st.title("📊 Performance Analytics & Visualizations")
         st.warning("⚠️ Please select or create a student profile to view performance analytics.")
         return
 
-    assessments_col = get_assessments_collection()
-    if assessments_col is None:
-        st.error("Database connection unavailable.")
+    active_cat, active_field = get_active_career_field()
+    if active_cat and not is_technical_ml_field(active_cat, active_field):
+        _render_domain_analytics(current_student, active_cat, active_field)
         return
 
-    student_id = to_object_id(current_student.get("_id"))
-    history = list(assessments_col.find({"student_id": student_id}).sort("created_at", 1))
+    st.title("📊 Performance Analytics & Visualizations")
+    st.write("Comprehensive data visualizations evaluating topic proficiencies, longitudinal progress, and machine learning diagnostics.")
+
+    eval_mode = is_evaluator_mode()
+    eval_store = get_evaluator_store()
+
+    if eval_mode and eval_store:
+        history = list(reversed(eval_store.get("assessments", [])))
+    else:
+        assessments_col = get_assessments_collection()
+        if assessments_col is None:
+            st.error("Database connection unavailable.")
+            return
+
+        student_id = to_object_id(current_student.get("_id"))
+        history = list(
+            assessments_col.find({"student_id": student_id, "assessment_type": {"$ne": "domain"}}).sort("created_at", 1)
+        )
 
     if not history:
-        st.info("ℹ️ No assessment data available to visualize. Please complete an assessment first.")
-        if st.button("Take Skill Assessment"):
-            st.session_state.current_page = "Skill Assessment"
+        st.info("ℹ️ No performance history available yet. Complete a practice test to start tracking your progress.")
+        if st.button("Go to Practice Tests"):
+            st.session_state.current_page = "Interview Question Generator"
             st.rerun()
         return
 

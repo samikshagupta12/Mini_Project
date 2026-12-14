@@ -59,3 +59,12 @@ def test_admin_authentication_invalid():
     ok3, _, _ = authenticate_admin("", "")
     assert ok3 is False
 
+
+def test_bcrypt_hashing_and_verification():
+    pw = "BcryptSecretPassword2026!"
+    hashed = hash_password(pw, algorithm="bcrypt")
+    assert hashed.startswith(("$2a$", "$2b$", "$2y$"))
+    assert verify_password(pw, hashed) is True
+    assert verify_password("WrongPassword", hashed) is False
+
+

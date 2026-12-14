@@ -1,0 +1,40 @@
+[
+  {
+    "name": "Alice",
+    "email": "alice6364@gmail.com",
+    "password_hash": "8a6c4e7506d1c2c6a6d344688b6c810b$26f50ce7d4f5324c5f9bf05206780562c7d0f319decd26030a7dd49b039ec8d1",
+    "education": "B.Tech / B.E. (Computer Science / IT)",
+    "course": "Computer Science and Engineering",
+    "target_role": "Software Engineer",
+    "experience_level": "Student / College Fresher",
+    "preferred_language": "Python",
+    "created_at": {
+      "$date": "2026-11-20T04:31:24.113Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:31:24.113Z"
+    },
+    "_id": {
+      "$oid": "6affcd1ce32bc94abd429050"
+    }
+  },
+  {
+    "name": "123",
+    "email": "d@a.n",
+    "password_hash": "d3a330df2d9638bde6feae9529967138$689f6af199b1c9a3d4df2a1e197c242e03a333d1895e4c917f4a4668cfbde052",
+    "education": "B.Tech / B.E. (Computer Science / IT)",
+    "course": "Computer Science and Engineering",
+    "target_role": "Software Engineer",
+    "experience_level": "Student / College Fresher",
+    "preferred_language": "Python",
+    "created_at": {
+      "$date": "2026-11-20T09:48:08.677Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T09:48:08.677Z"
+    },
+    "_id": {
+      "$oid": "6b001758018af39cfea9e5af"
+    }
+  }
+]

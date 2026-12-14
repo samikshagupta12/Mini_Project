@@ -171,6 +171,94 @@ def calculate_composite_readiness_index(
     }
 
 
+def _compute_evaluator_program(student_id_val: Any, force_roadmap_refresh: bool = False) -> Dict[str, Any]:
+    """
+    Executes the full computation pipeline (metrics, role weighting, live Decision Tree prediction,
+    roadmap tasks, and composite readiness) strictly inside the isolated Evaluator Testing session
+    without writing anything to production MongoDB student collections.
+    """
+    from utils.session_manager import get_current_student, get_evaluator_store
+    eval_store = get_evaluator_store()
+    stu = get_current_student() or {}
+    if not eval_store or not eval_store.get("assessments"):
+        return {"has_data": False, "target_role": stu.get("target_role", "Software Engineer"), "assessments_count": 0}
+
+    history = eval_store["assessments"]
+    latest_assessment = history[0]
+    topic_scores = latest_assessment.get("topic_scores", {})
+    target_role = stu.get("target_role", "Software Engineer")
+    metrics = calculate_assessment_metrics(topic_scores)
+    role_weighted_score = calculate_role_weighted_score(topic_scores, target_role)
+
+    # Always run live Decision Tree Classifier on candidate scores (never hardcoded)
+    ml_result = predict_readiness(topic_scores)
+    eval_store["ml_result"] = ml_result
+
+    roadmap_doc = eval_store.get("roadmap") or {}
+    if not roadmap_doc or force_roadmap_refresh:
+        from modules.learning_roadmap import build_roadmap_for_assessment
+        tasks = build_roadmap_for_assessment(latest_assessment, target_role)
+        roadmap_doc = {"target_role": target_role, "tasks": tasks}
+        eval_store["roadmap"] = roadmap_doc
+    else:
+        tasks = roadmap_doc.get("tasks", [])
+
+    total_t = len(tasks)
+    done_t = sum(1 for t in tasks if t.get("completed", False))
+    roadmap_completion_pct = round((done_t / total_t * 100), 1) if total_t > 0 else 100.0
+
+    p_stats = eval_store.get("practice_analytics", {})
+    total_practiced = p_stats.get("total_sessions", 0)
+    practice_mastery_pct = p_stats.get("overall_accuracy", 0.0)
+    mastered_count = len(p_stats.get("strong_practice_topics", []))
+
+    composite_info = calculate_composite_readiness_index(
+        role_weighted_score=role_weighted_score,
+        roadmap_completion_pct=roadmap_completion_pct,
+        practice_mastery_pct=practice_mastery_pct,
+        has_practice=(total_practiced > 0),
+    )
+
+    has_previous = len(history) > 1
+    prev_scores = history[1].get("topic_scores", {}) if has_previous else {}
+    delta_score = round(metrics["overall_average"] - history[1].get("average_score", 0.0), 1) if has_previous else 0.0
+
+    return {
+        "has_data": True,
+        "student_id": str(student_id_val),
+        "target_role": target_role,
+        "assessments_count": len(history),
+        "overall_average": metrics["overall_average"],
+        "role_weighted_score": role_weighted_score,
+        "strong_topics": metrics["strong_topics"],
+        "moderate_topics": metrics["moderate_topics"],
+        "weak_topics": metrics["weak_topics"],
+        "highest_topic": metrics["highest_topic"],
+        "highest_score": metrics["highest_score"],
+        "lowest_topic": metrics["lowest_topic"],
+        "lowest_score": metrics["lowest_score"],
+        "rankings": metrics["rankings"],
+        "topic_scores": topic_scores,
+        "ml_prediction": ml_result["prediction"],
+        "ml_confidence": ml_result["confidence"],
+        "ml_probabilities": ml_result["probabilities"],
+        "ml_explanation": ml_result["explanation"],
+        "ml_recommendation": ml_result["recommendation"],
+        "roadmap_tasks_count": len(tasks),
+        "roadmap_completion_pct": roadmap_completion_pct,
+        "practice_total": total_practiced,
+        "practice_mastered": mastered_count,
+        "practice_mastery_pct": practice_mastery_pct,
+        "composite_index": composite_info["index_score"],
+        "composite_grade": composite_info["grade"],
+        "composite_tier": composite_info["tier"],
+        "composite_color": composite_info["color"],
+        "has_previous": has_previous,
+        "previous_scores": prev_scores,
+        "delta_score": delta_score,
+    }
+
+
 def compute_entire_program(student_id_val: Any, force_roadmap_refresh: bool = False) -> Dict[str, Any]:
     """
     Executes the end-to-end computation pipeline for the given student:
@@ -182,6 +270,10 @@ def compute_entire_program(student_id_val: Any, force_roadmap_refresh: bool = Fa
     6. Synthesizes the Composite Interview Readiness Index.
     7. Computes historical progress trajectory.
     """
+    from utils.session_manager import is_evaluator_mode
+    if is_evaluator_mode() or (isinstance(student_id_val, str) and student_id_val.startswith("eval_")):
+        return _compute_evaluator_program(student_id_val, force_roadmap_refresh=force_roadmap_refresh)
+
     student_id = to_object_id(student_id_val)
     if not student_id:
         return {}
@@ -195,8 +287,12 @@ def compute_entire_program(student_id_val: Any, force_roadmap_refresh: bool = Fa
     student_doc = students_col.find_one({"_id": student_id}) if students_col is not None else None
     target_role = student_doc.get("target_role", "Software Engineer") if student_doc else "Software Engineer"
 
-    # 1. Fetch Assessments
-    history = list(assessments_col.find({"student_id": student_id}).sort("created_at", -1)) if assessments_col is not None else []
+    # 1. Fetch Technical CS Assessments (exclude non-technical domain self-assessments so Decision Tree schema stays pure)
+    history = (
+        list(assessments_col.find({"student_id": student_id, "assessment_type": {"$ne": "domain"}}).sort("created_at", -1))
+        if assessments_col is not None
+        else []
+    )
     
     if not history:
         return {
@@ -270,11 +366,17 @@ def compute_entire_program(student_id_val: Any, force_roadmap_refresh: bool = Fa
             done_t = sum(1 for t in tasks if t.get("completed", False))
             roadmap_completion_pct = round((done_t / total_t * 100), 1) if total_t > 0 else 100.0
 
-    # 5. Practice Statistics
+    # 5. Practice Statistics from Real MongoDB practice_sessions collection
     practice_sessions = list(practice_col.find({"student_id": student_id})) if practice_col is not None else []
     total_practiced = len(practice_sessions)
-    mastered_count = sum(1 for p in practice_sessions if "Mastered" in p.get("self_rating", ""))
-    practice_mastery_pct = round((mastered_count / total_practiced * 100), 1) if total_practiced > 0 else 0.0
+    if total_practiced > 0:
+        # Calculate real practice mastery from test percentage scores and mastered sessions
+        total_acc = sum(p.get("percentage", 0.0) for p in practice_sessions)
+        practice_mastery_pct = round(total_acc / total_practiced, 1)
+        mastered_count = sum(1 for p in practice_sessions if p.get("percentage", 0.0) >= 75.0 or "Mastered" in p.get("self_rating", ""))
+    else:
+        practice_mastery_pct = 0.0
+        mastered_count = 0
 
     # 6. Composite Readiness Index
     composite_info = calculate_composite_readiness_index(

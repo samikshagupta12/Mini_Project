@@ -1,7 +1,9 @@
-"""Application configuration settings."""
+"""Application configuration settings for AI INTERVIEW PREPARATION SYSTEM."""
 import os
 from pathlib import Path
 from dotenv import load_dotenv
+
+APP_NAME = "AI INTERVIEW PREPARATION SYSTEM"
 
 # Base directory of the project
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -9,18 +11,33 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Load .env file
 load_dotenv(dotenv_path=BASE_DIR / ".env")
 
-# MongoDB & Storage Mode Configuration
-# Defaults to In-Memory Demo Mode (true) for zero-setup execution without local MongoDB
+# Real MongoDB Database Configuration
+# Primary: local daemon mongodb://localhost:27017
+# Also supports MongoDB Atlas cloud URIs via MONGODB_URI environment variable
 MONGODB_URI = os.getenv("MONGODB_URI", "mongodb://localhost:27017")
 MONGODB_DATABASE = os.getenv("MONGODB_DATABASE", "ai_interview_system")
-USE_MOCK_DB = os.getenv("USE_MOCK_DB", "true").lower() in ("true", "1", "yes")
-DEMO_MODE = os.getenv("DEMO_MODE", "true").lower() in ("true", "1", "yes")
 
 # Administrator Credentials (Separate Administrative Role)
 ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@interviewprep.com")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "admin123")
 
-# Technical Assessment Topics (10 standard topics)
+from database.taxonomy import (
+    SUBJECTS,
+    SUBJECT_TOPICS_MAP,
+    TOPIC_SUBTOPICS_MAP,
+    DIFFICULTY_LEVELS,
+    QUESTION_TYPES,
+    MULTI_DOMAIN_QUESTION_TYPES,
+    CAREER_CATEGORIES,
+    TARGET_ROLES,
+    normalize_difficulty,
+    normalize_question_type,
+    get_topics_for_subject,
+    get_subtopics_for_topic,
+)
+
+# Technical Assessment Topics for ML Model & Diagnostics (10 Core Disciplines)
+# Preserved strictly for compatibility with Decision Tree Classifier & Evaluation
 TOPICS = [
     "Python Programming",
     "Data Structures and Algorithms",
@@ -38,48 +55,62 @@ TOPICS = [
 STRONG_THRESHOLD = 80.0
 MODERATE_THRESHOLD = 50.0
 
-# Supported Options
-DIFFICULTY_LEVELS = ["Beginner", "Intermediate", "Advanced"]
-QUESTION_TYPES = ["Conceptual", "Programming", "Scenario-Based"]
+# Supported Job Roles
 JOB_ROLES = [
     "Software Engineer",
     "Backend Developer",
     "Full Stack Developer",
+    "Frontend Developer",
     "Data Scientist",
     "Machine Learning Engineer",
     "Data Analyst",
+    "DevOps / Infrastructure Engineer",
 ]
+
 EXPERIENCE_LEVELS = [
     "Student / College Fresher",
     "Entry-Level (0-1 years)",
+    "Junior Professional (1-2 years)",
     "Junior Developer (1-2 years)",
+    "Mid-Level Professional (2+ years)",
     "Mid-Level Developer (2+ years)",
+    "Experienced / Career Switcher",
 ]
+
 EDUCATION_LEVELS = [
+    "Bachelor's Degree (Graduate)",
+    "Master's / Postgraduate Degree",
     "B.Tech / B.E. (Computer Science / IT)",
     "B.Tech / B.E. (Other Engineering)",
     "BCA / MCA",
     "B.Sc / M.Sc (Computer Science / Data Science)",
+    "Medical / Pharmacy / Nursing Degree",
+    "Law Degree (LLB / LLM)",
+    "MBA / Management Degree",
+    "B.Ed / M.Ed / Education",
+    "Doctoral / Ph.D.",
     "Other Technical Degree",
+    "Diploma / Other Qualification",
 ]
 
 PROGRAMMING_LANGUAGES = [
     "Python",
     "Java",
+    "C",
     "C++",
-    "JavaScript / TypeScript",
-    "Go",
+    "JavaScript",
     "SQL",
+    "HTML/CSS",
 ]
 
-# Readiness Target Classes
+# Readiness Target Classes (Decision Tree Model Target)
 READINESS_CLASSES = [
     "Beginner / Needs Improvement",
     "Intermediate / Partially Ready",
     "Interview Ready",
 ]
 
-# Grouped Technical Subject Categories
+# Grouped Technical Subject Categories for Assessment
 TOPIC_CATEGORIES = {
     "💻 Software Development & Core Fundamentals": [
         "Python Programming",
@@ -151,3 +182,18 @@ MODEL_PATH = MODELS_DIR / "readiness_model.joblib"
 MODEL_METADATA_PATH = MODELS_DIR / "model_metadata.json"
 SYNTHETIC_DATASET_PATH = MODELS_DIR / "synthetic_training_dataset.csv"
 
+# Online Question Fetching, Ingestion & Caching Configuration (API keys strictly via .env)
+ONLINE_FETCH_ENABLED = os.getenv("ONLINE_FETCH_ENABLED", "true").strip().lower() in ("1", "true", "yes")
+ONLINE_FETCH_TIMEOUT_SECONDS = int(os.getenv("ONLINE_FETCH_TIMEOUT_SECONDS", "8") or 8)
+ONLINE_FETCH_MAX_RETRIES = int(os.getenv("ONLINE_FETCH_MAX_RETRIES", "2") or 2)
+CURRENT_AFFAIRS_FRESHNESS_DAYS = int(os.getenv("CURRENT_AFFAIRS_FRESHNESS_DAYS", "14") or 14)
+
+INGESTION_BATCH_SIZE = int(os.getenv("INGESTION_BATCH_SIZE", "8") or 8)
+INGESTION_REQUEST_DELAY_SECONDS = float(os.getenv("INGESTION_REQUEST_DELAY_SECONDS", "0.4") or 0.4)
+INGESTION_SCHEDULE_INTERVAL_HOURS = int(os.getenv("INGESTION_SCHEDULE_INTERVAL_HOURS", "24") or 24)
+SIMILARITY_DUPLICATE_THRESHOLD = float(os.getenv("SIMILARITY_DUPLICATE_THRESHOLD", "0.88") or 0.88)
+
+STACKEXCHANGE_API_KEY = os.getenv("STACKEXCHANGE_API_KEY", "").strip()
+TAVILY_API_KEY = os.getenv("TAVILY_API_KEY", "").strip()
+NEWS_API_KEY = os.getenv("NEWS_API_KEY", "").strip()
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()

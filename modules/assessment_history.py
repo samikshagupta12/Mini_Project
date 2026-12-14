@@ -2,7 +2,7 @@
 import streamlit as st
 import pandas as pd
 from database.collections import get_assessments_collection, to_object_id
-from utils.session_manager import get_current_student
+from utils.session_manager import get_current_student, is_evaluator_mode, get_evaluator_store
 
 
 def render_assessment_history_page():
@@ -14,18 +14,24 @@ def render_assessment_history_page():
         st.warning("⚠️ Please select or create a student profile to view assessment history.")
         return
 
-    assessments_col = get_assessments_collection()
-    if assessments_col is None:
-        st.error("Database connection unavailable.")
-        return
+    eval_mode = is_evaluator_mode()
+    eval_store = get_evaluator_store()
 
-    student_id = to_object_id(current_student.get("_id"))
-    history = list(assessments_col.find({"student_id": student_id}).sort("created_at", -1))
+    if eval_mode and eval_store:
+        history = eval_store.get("assessments", [])
+    else:
+        assessments_col = get_assessments_collection()
+        if assessments_col is None:
+            st.error("Database connection unavailable.")
+            return
+
+        student_id = to_object_id(current_student.get("_id"))
+        history = list(assessments_col.find({"student_id": student_id}).sort("created_at", -1))
 
     if not history:
-        st.info("ℹ️ No assessment records found for this student. Complete an assessment to start building your history.")
-        if st.button("Take First Skill Assessment"):
-            st.session_state.current_page = "Skill Assessment"
+        st.info("ℹ️ No assessment records found yet. Complete practice tests to track your preparation history.")
+        if st.button("Go to Practice Tests"):
+            st.session_state.current_page = "Interview Question Generator"
             st.rerun()
         return
 
@@ -39,6 +45,7 @@ def render_assessment_history_page():
         table_data.append({
             "Attempt #": len(history) - idx,
             "Date Submitted": date_str,
+            "Field / Scope": item.get("specific_field") or "Technical & IT (Core CS)",
             "Average Score (%)": item.get("average_score", 0),
             "Strong Topics (>=80)": len(item.get("strong_topics", [])),
             "Weak Topics (<50)": len(item.get("weak_topics", [])),
@@ -78,7 +85,7 @@ def render_assessment_history_page():
         st.dataframe(df_detail, use_container_width=True, hide_index=True)
 
     st.write("")
-    if st.button("🔄 Take New Assessment"):
-        st.session_state.current_page = "Skill Assessment"
+    if st.button("🎯 Start New Practice Test"):
+        st.session_state.current_page = "Interview Question Generator"
         st.rerun()
 

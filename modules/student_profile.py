@@ -12,9 +12,16 @@ from database.collections import (
     to_object_id,
     serialize_doc,
 )
-from utils.validators import validate_student_profile
+from utils.validators import validate_student_profile, validate_password
 from utils.auth import hash_password
-from utils.session_manager import get_current_student, set_current_student, clear_current_student
+from utils.session_manager import (
+    get_current_student,
+    set_current_student,
+    clear_current_student,
+    get_active_career_field,
+    is_evaluator_mode,
+    clear_evaluator_session,
+)
 
 
 def render_student_profile_page():
@@ -37,6 +44,33 @@ def render_student_profile_page():
                 st.rerun()
         return
 
+    # Strict Evaluator Privacy & Safety Guard: never read/expose/modify production students collection
+    if is_evaluator_mode():
+        st.info(
+            "🎓 **Evaluator Testing Mode — Sample Candidate Profile**\n\n"
+            "You are inspecting a predefined sample candidate profile. Production student accounts, "
+            "passwords, and MongoDB records are completely isolated and protected from viewing or modification."
+        )
+        ec1, ec2 = st.columns(2)
+        ec1.markdown(f"**Sample Candidate:** {current.get('name')}")
+        ec1.markdown(f"**Target Role:** {current.get('target_role')}")
+        ec1.markdown(f"**Education:** {current.get('education')}")
+        ec2.markdown(f"**Course / Major:** {current.get('course')}")
+        ec2.markdown(f"**Experience Level:** {current.get('experience_level')}")
+        ec2.markdown(f"**Preferred Language:** {current.get('preferred_language')}")
+
+        st.divider()
+        b1, b2 = st.columns(2)
+        with b1:
+            if st.button("🔄 Select Another Evaluation Candidate", use_container_width=True):
+                clear_evaluator_session()
+                st.rerun()
+        with b2:
+            if st.button("🚪 Exit Evaluation to Login", use_container_width=True):
+                clear_evaluator_session()
+                st.rerun()
+        return
+
     # Fetch latest student record from database
     student_id = to_object_id(current.get("_id"))
     fresh_doc = students_col.find_one({"_id": student_id}) if student_id else None
@@ -44,11 +78,21 @@ def render_student_profile_page():
         current = serialize_doc(fresh_doc)
         set_current_student(current)
 
+    active_cat, active_field = get_active_career_field()
+    field_display = f"{active_cat} → {active_field}" if active_field else "Not Selected Yet"
+
     # Active Profile Banner
-    st.info(
-        f"**Logged In As:** {current.get('name')} | **Email:** `{current.get('email')}` | "
-        f"**Target Role:** {current.get('target_role')} | **Degree:** {current.get('course')}"
-    )
+    c_prof1, c_prof2 = st.columns([4, 1])
+    with c_prof1:
+        st.info(
+            f"**Logged In As:** {current.get('name')} | **Email:** `{current.get('email')}` | "
+            f"**Active Field:** `{field_display}` | **Experience:** {current.get('experience_level', 'N/A')}"
+        )
+    with c_prof2:
+        if st.button("🔄 Change Field", use_container_width=True):
+            st.session_state.show_field_selector = True
+            st.session_state.current_page = "Home Dashboard"
+            st.rerun()
 
     tab_profile, tab_security, tab_switch = st.tabs(["📋 Edit Profile Details", "🔒 Change Password", "🔄 Switch Profile (Evaluator Mode)"])
 
@@ -68,20 +112,24 @@ def render_student_profile_page():
                 edu_idx = EDUCATION_LEVELS.index(curr_edu) if curr_edu in EDUCATION_LEVELS else 0
                 education = st.selectbox("Education Level *", EDUCATION_LEVELS, index=edu_idx)
 
-                course = st.text_input("Course / Degree Major *", value=current.get("course", "Computer Science"))
+                course = st.text_input("Academic Discipline / Major (Optional)", value=current.get("course") or "")
 
             with c2:
-                curr_role = current.get("target_role", JOB_ROLES[0])
-                role_idx = JOB_ROLES.index(curr_role) if curr_role in JOB_ROLES else 0
-                target_role = st.selectbox("Target Job Role *", JOB_ROLES, index=role_idx)
-
                 curr_exp = current.get("experience_level", EXPERIENCE_LEVELS[0])
                 exp_idx = EXPERIENCE_LEVELS.index(curr_exp) if curr_exp in EXPERIENCE_LEVELS else 0
                 experience_level = st.selectbox("Experience Level *", EXPERIENCE_LEVELS, index=exp_idx)
 
-                curr_lang = current.get("preferred_language", PROGRAMMING_LANGUAGES[0])
-                lang_idx = PROGRAMMING_LANGUAGES.index(curr_lang) if curr_lang in PROGRAMMING_LANGUAGES else 0
-                preferred_language = st.selectbox("Preferred Programming Language *", PROGRAMMING_LANGUAGES, index=lang_idx)
+                curr_role = current.get("target_role") or JOB_ROLES[0]
+                role_idx = JOB_ROLES.index(curr_role) if curr_role in JOB_ROLES else 0
+                if active_cat == "Technical and IT" or current.get("target_role"):
+                    target_role = st.selectbox("Technical Job Role (For Tech ML Assessment)", JOB_ROLES, index=role_idx)
+                    curr_lang = current.get("preferred_language") or PROGRAMMING_LANGUAGES[0]
+                    lang_idx = PROGRAMMING_LANGUAGES.index(curr_lang) if curr_lang in PROGRAMMING_LANGUAGES else 0
+                    preferred_language = st.selectbox("Preferred Programming Language", PROGRAMMING_LANGUAGES, index=lang_idx)
+                else:
+                    target_role = current.get("target_role")
+                    preferred_language = current.get("preferred_language")
+                    st.caption("ℹ️ Switch or choose your active Interview Category & Field from the Home Dashboard.")
 
             submitted = st.form_submit_button("💾 Save Profile Changes", use_container_width=True)
 
@@ -90,11 +138,14 @@ def render_student_profile_page():
                     "name": name.strip(),
                     "email": current.get("email"),
                     "education": education,
-                    "course": course.strip(),
-                    "target_role": target_role,
                     "experience_level": experience_level,
-                    "preferred_language": preferred_language,
                 }
+                if course.strip():
+                    updated_data["course"] = course.strip()
+                if target_role:
+                    updated_data["target_role"] = target_role
+                if preferred_language:
+                    updated_data["preferred_language"] = preferred_language
 
                 is_valid, error_msgs = validate_student_profile(updated_data)
                 if not is_valid:
@@ -108,14 +159,14 @@ def render_student_profile_page():
                     fresh = students_col.find_one({"_id": student_id})
                     set_current_student(serialize_doc(fresh))
 
-                    # Trigger re-computation of role-weighted score and roadmap with new role
+                    # Trigger re-computation if technical assessment data exists
                     try:
                         from modules.computation_engine import compute_entire_program
                         compute_entire_program(student_id, force_roadmap_refresh=(target_role != curr_role))
                     except Exception:
                         pass
 
-                    st.success("✅ Profile updated successfully! System computations synchronized.")
+                    st.success("✅ Profile updated successfully! System synchronized with MongoDB.")
                     st.rerun()
 
     # --- TAB 2: CHANGE PASSWORD ---
@@ -127,8 +178,9 @@ def render_student_profile_page():
             pw_submitted = st.form_submit_button("🔒 Update Password", use_container_width=True)
 
             if pw_submitted:
-                if not new_pw or len(new_pw) < 6:
-                    st.error("Password must be at least 6 characters long.")
+                ok_pw, pw_err = validate_password(new_pw)
+                if not ok_pw:
+                    st.error(f"⚠️ {pw_err}")
                 elif new_pw != confirm_pw:
                     st.error("Passwords do not match. Please verify and retry.")
                 else:

@@ -13,6 +13,8 @@ from config.settings import (
     MODEL_METADATA_PATH,
     MODELS_DIR,
 )
+from ml.compat import ensure_sklearn_compat, get_decision_tree_classifier_class
+ensure_sklearn_compat()
 
 logger = logging.getLogger(__name__)
 

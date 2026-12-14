@@ -23,7 +23,13 @@ from database.collections import (
 )
 from utils.validators import validate_scores
 from utils.helpers import calculate_assessment_metrics, get_status_color
-from utils.session_manager import get_current_student
+from utils.session_manager import (
+    get_current_student,
+    get_active_career_field,
+    is_evaluator_mode,
+    get_evaluator_store,
+)
+from database.taxonomy import is_technical_ml_field, get_subjects_for_field, get_topics_for_field_subject
 from database.connection import get_connection_details
 
 
@@ -59,23 +65,93 @@ def get_score_tier_details(score: float) -> dict:
         }
 
 
-def render_skill_assessment_page():
-    st.title("📝 Technical Skill Assessment")
-    st.write("Rate your current knowledge level across the 10 core computer science and software engineering disciplines.")
+def _render_domain_self_assessment(current_student: dict, active_cat: str, active_field: str):
+    """Renders domain-specific self-rating sliders tailored to the selected non-technical career field."""
+    st.title(f"📝 {active_field} Self-Assessment")
+    st.write(f"Evaluate your preparation confidence across core **{active_field}** ({active_cat}) interview areas.")
 
+    subjects = get_subjects_for_field(active_cat, active_field)
+    assessments_col = get_assessments_collection()
+    if assessments_col is None:
+        st.error("Database connection unavailable.")
+        return
+
+    student_id = to_object_id(current_student.get("_id"))
+
+    with st.form("domain_assessment_form"):
+        domain_scores = {}
+        c1, c2 = st.columns(2)
+        for idx, subj in enumerate(subjects):
+            target_col = c1 if idx % 2 == 0 else c2
+            with target_col:
+                sub_topics = get_topics_for_field_subject(active_field, subj)
+                st.markdown(f"**{subj}**")
+                st.caption("Key topics: " + ", ".join(sub_topics[:3]))
+                val = st.slider(
+                    f"Confidence in {subj}",
+                    min_value=0,
+                    max_value=100,
+                    value=60,
+                    step=5,
+                    key=f"dom_slider_{active_field}_{idx}",
+                )
+                domain_scores[subj] = float(val)
+
+        submitted = st.form_submit_button(f"💾 Save {active_field} Self-Assessment to MongoDB", use_container_width=True, type="primary")
+        if submitted and domain_scores:
+            avg = round(sum(domain_scores.values()) / len(domain_scores), 1)
+            strong = [k for k, v in domain_scores.items() if v >= 80]
+            mod = [k for k, v in domain_scores.items() if 50 <= v < 80]
+            weak = [k for k, v in domain_scores.items() if v < 50]
+            now = datetime.now(timezone.utc)
+            assessments_col.insert_one({
+                "student_id": student_id,
+                "student_email": current_student.get("email"),
+                "assessment_type": "domain",
+                "field_category": active_cat,
+                "specific_field": active_field,
+                "topic_scores": domain_scores,
+                "average_score": avg,
+                "strong_topics": strong,
+                "moderate_topics": mod,
+                "weak_topics": weak,
+                "created_at": now,
+            })
+            st.success(f"✅ Saved your **{active_field}** diagnostic (Average Confidence: {avg}%) permanently in Real MongoDB!")
+            st.rerun()
+
+    latest_dom = assessments_col.find_one(
+        {"student_id": student_id, "assessment_type": "domain", "specific_field": active_field},
+        sort=[("created_at", -1)],
+    )
+    if latest_dom:
+        st.divider()
+        render_results_summary(latest_dom)
+
+
+def render_skill_assessment_page():
     current_student = get_current_student()
     if not current_student:
-        st.warning("⚠️ No active student profile selected. Please create or select a profile first.")
-        if st.button("Go to Student Profile"):
-            st.session_state.current_page = "Student Profile"
+        st.title("📝 Skill Assessment")
+        st.warning("⚠️ No active student profile selected. Please sign in first.")
+        if st.button("Go to Sign In / Register"):
+            st.session_state.current_page = "Login / Register"
             st.rerun()
         return
+
+    active_cat, active_field = get_active_career_field()
+    if active_cat and not is_technical_ml_field(active_cat, active_field):
+        _render_domain_self_assessment(current_student, active_cat, active_field)
+        return
+
+    st.title("📝 Technical Skill Assessment")
+    st.write("Rate your current knowledge level across the 10 core computer science and software engineering disciplines.")
 
     st.info(f"Evaluating Candidate: **{current_student.get('name')}** ({current_student.get('email')}) — Target Role: **{current_student.get('target_role')}**")
     
     db_info = get_connection_details()
-    if db_info.get("storage_warning"):
-        st.warning(db_info["storage_warning"])
+    if not db_info.get("is_connected"):
+        st.warning("⚠️ Account storage is temporarily unavailable. Please try again shortly or contact an administrator.")
 
     # ----------------- SEPARATE DEMONSTRATION PRESETS -----------------
     with st.expander("⚡ Academic Demonstration & Quick-Fill Presets (For Evaluators & Viva Demonstrations)"):
@@ -300,14 +376,40 @@ def render_assessment_confirmation_screen(current_student: dict):
 
 
 def submit_assessment_record(current_student: dict, scores: dict, metrics: dict, consent: bool):
-    """Executes database persistence, computation engine invocation, and voluntary research collection."""
+    """Executes persistence (session-only in Evaluator Mode, permanent MongoDB for real students) and recomputes pipeline."""
+    now = datetime.now(timezone.utc)
+    if is_evaluator_mode():
+        eval_store = get_evaluator_store()
+        if eval_store is not None:
+            eval_id = current_student.get("_id", "eval_profile")
+            assessment_doc = {
+                "_id": f"{eval_id}_assmt_{len(eval_store.get('assessments', [])) + 1}",
+                "student_id": eval_id,
+                "student_email": current_student.get("email"),
+                "assessment_type": "technical",
+                "topic_scores": scores,
+                "average_score": metrics["overall_average"],
+                "strong_topics": metrics["strong_topics"],
+                "moderate_topics": metrics["moderate_topics"],
+                "weak_topics": metrics["weak_topics"],
+                "created_at": now,
+            }
+            eval_store.setdefault("assessments", []).insert(0, assessment_doc)
+            from modules.computation_engine import compute_entire_program
+            comp_results = compute_entire_program(eval_id, force_roadmap_refresh=True)
+            st.session_state.system_computation = comp_results
+            st.session_state.active_assessment = serialize_doc(assessment_doc)
+            st.session_state.assessment_confirming = False
+            st.success("🎓 Evaluator Testing Mode: Scores simulated in-session & Decision Tree updated (MongoDB student data untouched)!")
+            st.rerun()
+        return
+
     assessments_col = get_assessments_collection()
     if assessments_col is None:
         st.error("Database connection unavailable. Cannot save assessment.")
         return
 
     student_id = to_object_id(current_student.get("_id"))
-    now = datetime.now(timezone.utc)
 
     assessment_doc = {
         "student_id": student_id,

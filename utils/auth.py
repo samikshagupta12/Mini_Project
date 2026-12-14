@@ -1,23 +1,59 @@
-"""Secure Authentication & User Credential Management Utility."""
+"""
+Secure Authentication, User Credential Management, & Session Tracking Utility.
+Supports cryptographically secure salted PBKDF2-HMAC-SHA256 and bcrypt password hashing.
+Provides robust Remember Me session persistence across application reruns and browser reloads.
+"""
+import os
+import json
+import logging
 import hashlib
 import hmac
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import Optional, Dict, Any, Tuple, List
+try:
+    import bcrypt
+    HAS_BCRYPT = True
+except ImportError:
+    bcrypt = None
+    HAS_BCRYPT = False
 from config.settings import ADMIN_EMAIL, ADMIN_PASSWORD
-from database.collections import get_students_collection, serialize_doc, to_object_id
-from utils.validators import validate_student_profile, validate_email
+from database.collections import (
+    get_students_collection,
+    get_sessions_collection,
+    serialize_doc,
+    to_object_id,
+)
+from utils.validators import (
+    validate_student_profile,
+    validate_email,
+    validate_password,
+    validate_full_name,
+    validate_course_name,
+)
 
-# PBKDF2 Constants
+logger = logging.getLogger(__name__)
+
+# PBKDF2 Cryptographic Constants
 HASH_ALGORITHM = "sha256"
 ITERATIONS = 100000
 
+# Remember Me session expiry (30 days for Remember Me, 1 day for standard session)
+SESSION_EXPIRY_DAYS = 30
+DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+ACTIVE_SESSION_FILE = os.path.join(DATA_DIR, "active_session.json")
 
-def hash_password(password: str) -> str:
+
+def hash_password(password: str, algorithm: str = "pbkdf2") -> str:
     """
-    Hashes a password using PBKDF2-HMAC-SHA256 with a cryptographically secure salt.
-    Returns: salt$hex_digest
+    Hashes a password using PBKDF2-HMAC-SHA256 (default) or bcrypt.
+    Both produce salted, cryptographically hardened hashes resistant to rainbow tables.
     """
+    if algorithm == "bcrypt":
+        salt = bcrypt.gensalt(rounds=12)
+        return bcrypt.hashpw(password.encode("utf-8"), salt).decode("utf-8")
+
+    # Default: PBKDF2-HMAC-SHA256 with 100,000 rounds
     salt = secrets.token_hex(16)
     key = hashlib.pbkdf2_hmac(
         HASH_ALGORITHM,
@@ -30,39 +66,211 @@ def hash_password(password: str) -> str:
 
 def verify_password(password: str, hashed_value: str) -> bool:
     """
-    Verifies a plain password against the stored salt$hex_digest string
-    using constant-time comparison to prevent timing attacks.
+    Verifies a plain-text password against a stored hash string.
+    Supports both bcrypt ($2a$, $2b$, $2y$) and PBKDF2 (salt$hex_digest) formats.
+    Uses constant-time comparison to prevent timing attacks.
     """
-    if not hashed_value or "$" not in hashed_value:
-        return False
-    try:
-        salt, expected_hex = hashed_value.split("$", 1)
-        key = hashlib.pbkdf2_hmac(
-            HASH_ALGORITHM,
-            password.encode("utf-8"),
-            salt.encode("utf-8"),
-            ITERATIONS,
-        )
-        return hmac.compare_digest(key.hex(), expected_hex)
-    except Exception:
+    if not password or not hashed_value or not isinstance(hashed_value, str):
         return False
 
+    # 1. Bcrypt hash format
+    if hashed_value.startswith(("$2a$", "$2b$", "$2y$")):
+        try:
+            return bcrypt.checkpw(password.encode("utf-8"), hashed_value.encode("utf-8"))
+        except Exception:
+            return False
+
+    # 2. Salted PBKDF2 format
+    if "$" in hashed_value:
+        try:
+            salt, expected_hex = hashed_value.split("$", 1)
+            key = hashlib.pbkdf2_hmac(
+                HASH_ALGORITHM,
+                password.encode("utf-8"),
+                salt.encode("utf-8"),
+                ITERATIONS,
+            )
+            return hmac.compare_digest(key.hex(), expected_hex)
+        except Exception:
+            return False
+
+    return False
+
+
+# =====================================================================
+# REMEMBER ME & PERSISTENT SESSION MANAGEMENT
+# Maintains login state across browser refreshes and application restarts.
+# Uses unguessable 256-bit cryptographic tokens. Passwords are NEVER stored.
+# =====================================================================
+
+def create_user_session(student_doc: Dict[str, Any], remember_me: bool = True) -> str:
+    """
+    Creates a secure, random 32-byte cryptographic session token for the student.
+    Persists the session into the MongoDB user_sessions collection.
+    If remember_me is True, also saves the active token locally to maintain sessions across app reruns.
+    """
+    token = secrets.token_urlsafe(32)
+    sessions_col = get_sessions_collection()
+    now = datetime.now(timezone.utc)
+    expires_at = now + timedelta(days=SESSION_EXPIRY_DAYS if remember_me else 1)
+
+    student_id = to_object_id(student_doc.get("_id")) or student_doc.get("_id")
+    email = student_doc.get("email", "").strip().lower()
+
+    session_data = {
+        "session_token": token,
+        "student_id": student_id,
+        "student_email": email,
+        "remember_me": bool(remember_me),
+        "is_active": True,
+        "created_at": now,
+        "expires_at": expires_at,
+        "last_activity": now,
+    }
+
+    if sessions_col is not None:
+        sessions_col.insert_one(session_data)
+
+    if remember_me:
+        try:
+            os.makedirs(DATA_DIR, exist_ok=True)
+            with open(ACTIVE_SESSION_FILE, "w", encoding="utf-8") as f:
+                json.dump({
+                    "session_token": token,
+                    "student_email": email,
+                    "student_name": student_doc.get("name", ""),
+                    "created_at": now.isoformat(),
+                    "expires_at": expires_at.isoformat(),
+                }, f, indent=2)
+        except Exception as e:
+            logger.warning(f"Could not persist active session file: {e}")
+
+    return token
+
+
+def validate_user_session(session_token: Optional[str]) -> Optional[Dict[str, Any]]:
+    """
+    Validates a session token against MongoDB user_sessions collection.
+    If valid and unexpired, returns the authenticated student profile.
+    """
+    if not session_token or not isinstance(session_token, str):
+        return None
+
+    clean_token = session_token.strip()
+    if not clean_token:
+        return None
+
+    sessions_col = get_sessions_collection()
+    if sessions_col is None:
+        return None
+
+    now = datetime.now(timezone.utc)
+    session_record = sessions_col.find_one({"session_token": clean_token, "is_active": True})
+    if not session_record:
+        return None
+
+    # Check expiration
+    exp = session_record.get("expires_at")
+    if exp:
+        if isinstance(exp, str):
+            try:
+                exp = datetime.fromisoformat(exp)
+            except Exception:
+                exp = None
+        if exp and exp.tzinfo is None:
+            exp = exp.replace(tzinfo=timezone.utc)
+        if exp and exp < now:
+            sessions_col.update_one({"_id": session_record["_id"]}, {"$set": {"is_active": False}})
+            return None
+
+    # Update last activity
+    try:
+        sessions_col.update_one({"_id": session_record["_id"]}, {"$set": {"last_activity": now}})
+    except Exception:
+        pass
+
+    # Retrieve student
+    students_col = get_students_collection()
+    if students_col is None:
+        return None
+
+    student_id = session_record.get("student_id")
+    student = None
+    if student_id:
+        student = students_col.find_one({"_id": to_object_id(student_id)})
+    if not student and session_record.get("student_email"):
+        student = students_col.find_one({"email": session_record["student_email"]})
+
+    if student:
+        return serialize_doc(student)
+    return None
+
+
+def invalidate_user_session(session_token: Optional[str] = None, student_id: Any = None) -> bool:
+    """
+    Invalidates active sessions upon logout.
+    Removes local active session cache.
+    """
+    sessions_col = get_sessions_collection()
+    if sessions_col is not None:
+        if session_token:
+            sessions_col.update_many({"session_token": session_token}, {"$set": {"is_active": False}})
+        if student_id:
+            sid = to_object_id(student_id) or student_id
+            sessions_col.update_many({"student_id": sid}, {"$set": {"is_active": False}})
+
+    # Remove active session file
+    if os.path.exists(ACTIVE_SESSION_FILE):
+        try:
+            os.remove(ACTIVE_SESSION_FILE)
+        except Exception:
+            pass
+
+    return True
+
+
+def get_persisted_session_token() -> Optional[str]:
+    """Retrieves active session token from disk if it exists and is unexpired."""
+    if not os.path.exists(ACTIVE_SESSION_FILE):
+        return None
+    try:
+        with open(ACTIVE_SESSION_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        token = data.get("session_token")
+        exp_str = data.get("expires_at")
+        if exp_str:
+            exp = datetime.fromisoformat(exp_str)
+            if exp.tzinfo is None:
+                exp = exp.replace(tzinfo=timezone.utc)
+            if exp < datetime.now(timezone.utc):
+                os.remove(ACTIVE_SESSION_FILE)
+                return None
+        return token
+    except Exception:
+        return None
+
+
+# =====================================================================
+# STUDENT REGISTRATION & AUTHENTICATION
+# =====================================================================
 
 def register_student(profile_data: Dict[str, Any], password: str) -> Tuple[bool, Optional[Dict[str, Any]], List[str]]:
     """
-    Validates profile data and password, hashes password, and persists new student into MongoDB.
+    Validates profile data and password, hashes password, and persists new student permanently into MongoDB.
+    Enforces unique email addresses and returns the serialized student document.
     Returns: (is_success, student_doc, list_of_errors)
     """
     errors = []
-    
+
     # Validate profile fields
     is_valid, val_errors = validate_student_profile(profile_data)
     if not is_valid:
         errors.extend(val_errors)
 
-    # Validate password length
-    if not password or len(password) < 6:
-        errors.append("Password must be at least 6 characters long.")
+    # Validate password using real-world complexity rules (min 6 chars, letters & numbers)
+    ok_pw, pw_err = validate_password(password)
+    if not ok_pw:
+        errors.append(pw_err)
 
     if errors:
         return False, None, errors
@@ -73,7 +281,7 @@ def register_student(profile_data: Dict[str, Any], password: str) -> Tuple[bool,
 
     email = profile_data["email"].strip().lower()
 
-    # Check for duplicate email
+    # Prevent duplicate accounts with the same email
     if students_col.find_one({"email": email}):
         return False, None, [f"A student with email '{email}' is already registered. Please log in."]
 
@@ -82,23 +290,67 @@ def register_student(profile_data: Dict[str, Any], password: str) -> Tuple[bool,
         "name": profile_data["name"].strip(),
         "email": email,
         "password_hash": hash_password(password),
-        "education": profile_data["education"],
-        "course": profile_data["course"].strip(),
-        "target_role": profile_data["target_role"],
-        "experience_level": profile_data["experience_level"],
-        "preferred_language": profile_data["preferred_language"],
+        "education": profile_data.get("education") or "Bachelor's Degree (Graduate)",
+        "course": (profile_data.get("course") or "").strip(),
+        "target_role": profile_data.get("target_role"),
+        "experience_level": profile_data.get("experience_level") or "Student / College Fresher",
+        "preferred_language": profile_data.get("preferred_language"),
+        "selected_category": profile_data.get("selected_category"),
+        "selected_field": profile_data.get("selected_field"),
+        "prepared_fields": [],
         "created_at": now,
         "updated_at": now,
     }
 
     res = students_col.insert_one(new_student)
     new_student["_id"] = res.inserted_id
+    logger.info(f"Successfully registered student '{email}' with ID: {res.inserted_id}")
     return True, serialize_doc(new_student), []
+
+
+def update_student_selected_field(
+    student_id: Any,
+    field_category: Optional[str],
+    specific_field: Optional[str],
+) -> Tuple[bool, Optional[Dict[str, Any]], str]:
+    """
+    Persists the student's selected career category and interview field into MongoDB students collection.
+    Preserves all previous practice history, assessments, and roadmaps.
+    """
+    students_col = get_students_collection()
+    if students_col is None:
+        return False, None, "Database connection unavailable."
+
+    s_id = to_object_id(student_id)
+    if not s_id:
+        return False, None, "Invalid student ID."
+
+    now = datetime.now(timezone.utc)
+    update_ops: Dict[str, Any] = {
+        "$set": {
+            "selected_category": field_category,
+            "selected_field": specific_field,
+            "updated_at": now,
+        }
+    }
+    if specific_field:
+        update_ops["$addToSet"] = {"prepared_fields": specific_field}
+
+    try:
+        students_col.update_one({"_id": s_id}, update_ops)
+        updated_doc = students_col.find_one({"_id": s_id})
+        if updated_doc:
+            return True, serialize_doc(updated_doc), f"Interview field switched to '{specific_field}'."
+        return False, None, "Student record not found."
+    except Exception as ex:
+        logger.error(f"Error updating student selected field: {ex}")
+        return False, None, f"Database error: {ex}"
 
 
 def authenticate_student(email: str, password: str) -> Tuple[bool, Optional[Dict[str, Any]], str]:
     """
-    Authenticates a student by email and password.
+    Authenticates an existing student by email and password using MongoDB records.
+    Does NOT create duplicate profiles during login.
     Returns: (is_authenticated, student_doc, status_message)
     """
     clean_email = email.strip().lower()
@@ -114,10 +366,9 @@ def authenticate_student(email: str, password: str) -> Tuple[bool, Optional[Dict
         return False, None, "No registered student found with this email."
 
     stored_hash = student.get("password_hash")
-    
+
     # Handle legacy accounts created prior to authentication
     if not stored_hash:
-        # Update with new password hash automatically
         new_hash = hash_password(password)
         students_col.update_one({"_id": student["_id"]}, {"$set": {"password_hash": new_hash}})
         return True, serialize_doc(student), "Password set successfully. Welcome back!"
@@ -255,9 +506,9 @@ def get_or_create_demo_student(archetype: str = "ready") -> Dict[str, Any]:
             "weak_topics": m["weak_topics"],
             "created_at": now,
         }
-        res_assmt = assessments_col.insert_one(assmt)
-        
-        # Trigger ML and Roadmap computation
+        assessments_col.insert_one(assmt)
+
+        # Trigger initial system computation
         try:
             from modules.computation_engine import compute_entire_program
             compute_entire_program(demo_doc["_id"])
@@ -265,4 +516,3 @@ def get_or_create_demo_student(archetype: str = "ready") -> Dict[str, Any]:
             pass
 
     return serialize_doc(demo_doc)
-

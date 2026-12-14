@@ -1,0 +1,1742 @@
+[
+  {
+    "question_id": "PY-001",
+    "topic": "Python Programming",
+    "question": "Explain the difference between mutable and immutable data types in Python with examples.",
+    "difficulty": "Beginner",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "answer": "Mutable objects can be modified in place after creation (e.g., lists, dictionaries, sets), while immutable objects cannot be altered once created (e.g., integers, floats, strings, tuples). Modifying an immutable object creates a new object in memory.",
+    "explanation": "In Python, identity (`id()`) remains constant for mutable objects when modified (e.g. `list.append()`). For immutable types like strings or ints, operations like concatenation return a new reference with a different memory address. This distinction is critical for function arguments and default parameter values.",
+    "tags": [
+      "python",
+      "mutability",
+      "core",
+      "memory"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be08"
+    }
+  },
+  {
+    "question_id": "PY-002",
+    "topic": "Python Programming",
+    "question": "Write a Python generator function to produce the Fibonacci sequence indefinitely.",
+    "difficulty": "Intermediate",
+    "question_type": "Programming",
+    "job_role": "Backend Developer",
+    "answer": "```python\ndef fibonacci():\n    a, b = 0, 1\n    while True:\n        yield a\n        a, b = b, a + b\n```",
+    "explanation": "Generators use the `yield` statement to produce items lazily on demand without loading the entire infinite series into memory. This provides O(1) space complexity and allows iteration with `next()` or in a `for` loop.",
+    "tags": [
+      "python",
+      "generators",
+      "fibonacci",
+      "memory-efficiency"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be09"
+    }
+  },
+  {
+    "question_id": "PY-003",
+    "topic": "Python Programming",
+    "question": "What is the Global Interpreter Lock (GIL) in CPython, and how does it impact multi-threaded CPU-bound versus I/O-bound tasks?",
+    "difficulty": "Advanced",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "answer": "The GIL is a mutex that protects access to Python objects, preventing multiple native threads from executing Python bytecodes simultaneously in CPython. It does not hinder I/O-bound tasks (which release the GIL while waiting for network/disk), but prevents true parallelism for CPU-bound tasks, requiring `multiprocessing` instead.",
+    "explanation": "CPython's memory management is not thread-safe without the GIL. For CPU-bound parallel execution across multiple CPU cores, developers use the `multiprocessing` module, Celery, or native C extensions that explicitly release the GIL.",
+    "tags": [
+      "python",
+      "gil",
+      "concurrency",
+      "multithreading"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be0a"
+    }
+  },
+  {
+    "question_id": "PY-004",
+    "topic": "Python Programming",
+    "question": "How would you design a custom decorator in Python that measures and logs the execution time of any function?",
+    "difficulty": "Intermediate",
+    "question_type": "Programming",
+    "job_role": "Backend Developer",
+    "answer": "```python\nimport time\nfrom functools import wraps\n\ndef timing_decorator(func):\n    @wraps(func)\n    def wrapper(*args, **kwargs):\n        start = time.perf_counter()\n        result = func(*args, **kwargs)\n        duration = time.perf_counter() - start\n        print(f'{func.__name__} took {duration:.4f}s')\n        return result\n    return wrapper\n```",
+    "explanation": "The `@wraps(func)` decorator from `functools` preserves original function metadata such as docstrings and `__name__`. `time.perf_counter()` provides the highest available resolution for benchmarking.",
+    "tags": [
+      "python",
+      "decorators",
+      "metaprogramming",
+      "performance"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be0b"
+    }
+  },
+  {
+    "question_id": "DSA-001",
+    "topic": "Data Structures and Algorithms",
+    "question": "What is the time and space complexity of searching, inserting, and deleting in a balanced Binary Search Tree (AVL / Red-Black Tree)?",
+    "difficulty": "Beginner",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "answer": "Time Complexity: O(log N) for Search, Insert, and Delete in the worst and average cases. Space Complexity: O(N) to store N nodes.",
+    "explanation": "Self-balancing binary search trees maintain a maximum height of O(log N) through tree rotations. Unlike an unbalanced BST which can degenerate into a linked list with O(N) worst-case time, balanced trees guarantee logarithmic operations.",
+    "tags": [
+      "dsa",
+      "trees",
+      "avl",
+      "big-o",
+      "time-complexity"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be0c"
+    }
+  },
+  {
+    "question_id": "DSA-002",
+    "topic": "Data Structures and Algorithms",
+    "question": "Describe how to detect a cycle in a singly linked list and return the node where the cycle begins.",
+    "difficulty": "Intermediate",
+    "question_type": "Programming",
+    "job_role": "Software Engineer",
+    "answer": "Use Floyd's Cycle-Finding Algorithm (Tortoise and Hare). Advance slow by 1 step and fast by 2 steps. If they meet, reset slow to head while keeping fast at meeting point, then advance both by 1 step; the node where they meet again is the cycle start.",
+    "explanation": "Mathematical proof: Let distance from head to cycle start be L, cycle length be C, and distance from cycle start to meeting point be k. When they meet, fast traveled twice the distance of slow: 2(L + k) = L + k + nC, hence L = nC - k. Moving slow from head and fast from meeting point at equal speed guarantees meeting at the start node in O(N) time and O(1) space.",
+    "tags": [
+      "dsa",
+      "linked-list",
+      "floyd-cycle",
+      "two-pointers"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be0d"
+    }
+  },
+  {
+    "question_id": "DSA-003",
+    "topic": "Data Structures and Algorithms",
+    "question": "Solve the 0/1 Knapsack Problem: given weights, values, and capacity W, formulate the dynamic programming state transition.",
+    "difficulty": "Advanced",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "answer": "Let DP[i][w] be the maximum value considering the first i items with remaining capacity w. DP[i][w] = DP[i-1][w] if wt[i-1] > w, else max(DP[i-1][w], val[i-1] + DP[i-1][w - wt[i-1]]). Space can be optimized to O(W) using a 1D array traversed backwards.",
+    "explanation": "Backward traversal in the 1D space-optimized array ensures each item is included at most once, preventing reuse of the same item within the same capacity state.",
+    "tags": [
+      "dsa",
+      "dynamic-programming",
+      "knapsack",
+      "optimization"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be0e"
+    }
+  },
+  {
+    "question_id": "DSA-004",
+    "topic": "Data Structures and Algorithms",
+    "question": "You are given a stream of numbers arriving in real time. Design a data structure to find the median in O(1) time.",
+    "difficulty": "Advanced",
+    "question_type": "Scenario-Based",
+    "job_role": "Software Engineer",
+    "answer": "Use two heaps: a max-heap for the lower half of numbers and a min-heap for the upper half. Maintain size balance such that the heaps differ in size by at most 1. The median is either the root of the larger heap or the average of both roots.",
+    "explanation": "Insertion of each stream element takes O(log N) as it pushes and balances between the two heaps. Extracting or querying the median takes O(1) by inspecting `max_heap[0]` and `min_heap[0]`.",
+    "tags": [
+      "dsa",
+      "heaps",
+      "median",
+      "streaming",
+      "data-structures"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be0f"
+    }
+  },
+  {
+    "question_id": "OOP-001",
+    "topic": "Object-Oriented Programming",
+    "question": "Explain the four pillars of Object-Oriented Programming with brief real-world analogies.",
+    "difficulty": "Beginner",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "answer": "1. Encapsulation: Bundling data and methods into a single unit (e.g., a capsule hiding medication). 2. Abstraction: Hiding internal complexity and showing only essential features (e.g., driving a car with pedals without knowing engine thermodynamics). 3. Inheritance: Reusing attributes and behaviors from a parent class (e.g., ElectricCar inherits from Vehicle). 4. Polymorphism: Same interface behaving differently for different types (e.g., Shape.draw() works on Circle or Square).",
+    "explanation": "The four pillars enable modularity, code reuse, maintainability, and clean decoupling across software systems.",
+    "tags": [
+      "oop",
+      "encapsulation",
+      "abstraction",
+      "inheritance",
+      "polymorphism"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be10"
+    }
+  },
+  {
+    "question_id": "OOP-002",
+    "topic": "Object-Oriented Programming",
+    "question": "What are the SOLID principles? Explain the Single Responsibility Principle and Open/Closed Principle.",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "answer": "SOLID stands for Single Responsibility, Open/Closed, Liskov Substitution, Interface Segregation, and Dependency Inversion. SRP states a class should have one and only one reason to change. OCP states software entities should be open for extension, but closed for modification.",
+    "explanation": "By adhering to SRP, classes remain focused and cohesive. By adhering to OCP via polymorphism or abstraction interfaces, new features can be added without modifying existing tested code.",
+    "tags": [
+      "oop",
+      "solid",
+      "design-principles",
+      "architecture"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be11"
+    }
+  },
+  {
+    "question_id": "OOP-003",
+    "topic": "Object-Oriented Programming",
+    "question": "Design a thread-safe Singleton pattern in Python or explain the Factory Method pattern.",
+    "difficulty": "Advanced",
+    "question_type": "Programming",
+    "job_role": "Backend Developer",
+    "answer": "```python\nimport threading\n\nclass Singleton:\n    _instance = None\n    _lock = threading.Lock()\n\n    def __new__(cls, *args, **kwargs):\n        if not cls._instance:\n            with cls._lock:\n                if not cls._instance:\n                    cls._instance = super().__new__(cls)\n        return cls._instance\n```",
+    "explanation": "Double-checked locking ensures synchronization overhead is only incurred upon first creation. Once initialized, subsequent calls skip the lock acquisition.",
+    "tags": [
+      "oop",
+      "design-patterns",
+      "singleton",
+      "concurrency"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be12"
+    }
+  },
+  {
+    "question_id": "DBMS-001",
+    "topic": "Database Management Systems",
+    "question": "Explain the ACID properties in database transaction management.",
+    "difficulty": "Beginner",
+    "question_type": "Conceptual",
+    "job_role": "Backend Developer",
+    "answer": "Atomicity (all operations succeed or all rollback), Consistency (database transitions from one valid state to another, preserving constraints), Isolation (concurrent transactions execute independently without interfering), Durability (committed changes persist permanently even after hardware failures).",
+    "explanation": "ACID properties ensure reliable processing of database transactions, especially in financial and mission-critical applications where partial writes would corrupt business logic.",
+    "tags": [
+      "dbms",
+      "acid",
+      "transactions",
+      "reliability"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be13"
+    }
+  },
+  {
+    "question_id": "DBMS-002",
+    "topic": "Database Management Systems",
+    "question": "What is Database Normalization? Compare 1NF, 2NF, 3NF, and BCNF.",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Backend Developer",
+    "answer": "Normalization organizes database columns and tables to eliminate data redundancy and insertion/update/deletion anomalies. 1NF requires atomic values; 2NF removes partial functional dependencies on a composite primary key; 3NF removes transitive dependencies; BCNF requires that for every functional dependency X -> Y, X must be a super key.",
+    "explanation": "Higher normal forms reduce redundancy and ensure referential integrity, though denormalization is sometimes used in OLAP/read-heavy systems to reduce expensive joins.",
+    "tags": [
+      "dbms",
+      "normalization",
+      "relational",
+      "database-design"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be14"
+    }
+  },
+  {
+    "question_id": "DBMS-003",
+    "topic": "Database Management Systems",
+    "question": "How do B-Tree and B+ Tree indexes work internally, and why do relational databases prefer B+ Trees over standard Binary Search Trees?",
+    "difficulty": "Advanced",
+    "question_type": "Scenario-Based",
+    "job_role": "Backend Developer",
+    "answer": "B+ Trees have high fanout, dramatically reducing tree height and disk I/O operations (one disk read loads an entire page of keys). Furthermore, in a B+ Tree, all data records are stored exclusively in leaf nodes linked sequentially, making range queries (`BETWEEN`, `< >`) highly efficient.",
+    "explanation": "Binary trees have height O(log2 N), which would require dozens of disk seeks. B+ Trees have height O(logB N) where B is 100-1000, reducing tree depth to 3-4 levels for millions of rows.",
+    "tags": [
+      "dbms",
+      "indexing",
+      "b-plus-tree",
+      "disk-io",
+      "performance"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be15"
+    }
+  },
+  {
+    "question_id": "SQL-001",
+    "topic": "SQL and MongoDB",
+    "question": "Write an SQL query to find the second highest salary from an Employee table.",
+    "difficulty": "Beginner",
+    "question_type": "Programming",
+    "job_role": "Data Analyst",
+    "answer": "```sql\nSELECT MAX(salary) AS SecondHighestSalary\nFROM Employee\nWHERE salary < (SELECT MAX(salary) FROM Employee);\n```\nOr using `DENSE_RANK()`:\n```sql\nWITH Ranked AS (\n    SELECT salary, DENSE_RANK() OVER (ORDER BY salary DESC) as rnk\n    FROM Employee\n)\nSELECT salary FROM Ranked WHERE rnk = 2 LIMIT 1;\n```",
+    "explanation": "The subquery approach handles ties gracefully and returns `NULL` if no second highest salary exists. Window functions like `DENSE_RANK()` allow finding the N-th highest rank.",
+    "tags": [
+      "sql",
+      "queries",
+      "window-functions",
+      "subquery"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be16"
+    }
+  },
+  {
+    "question_id": "SQL-002",
+    "topic": "SQL and MongoDB",
+    "question": "Compare relational SQL databases with MongoDB (Document NoSQL). When should you choose MongoDB over SQL?",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Full Stack Developer",
+    "answer": "SQL databases are tabular, schema-enforced, and excel at complex relational queries and ACID transactions. MongoDB is a document database storing JSON-like BSON documents, offering dynamic schemas, horizontal scaling via sharding, and faster reads when related data is embedded.",
+    "explanation": "Choose MongoDB when data structure evolves rapidly, data is hierarchical/polymorphic, high write throughput is needed, or sharding across a distributed cluster is required natively.",
+    "tags": [
+      "sql",
+      "mongodb",
+      "nosql",
+      "database-selection"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be17"
+    }
+  },
+  {
+    "question_id": "SQL-003",
+    "topic": "SQL and MongoDB",
+    "question": "Write a MongoDB aggregation pipeline to calculate the average order total and total sales grouped by customer_id for orders with status 'completed'.",
+    "difficulty": "Advanced",
+    "question_type": "Programming",
+    "job_role": "Backend Developer",
+    "answer": "```javascript\ndb.orders.aggregate([\n  { $match: { status: 'completed' } },\n  {\n    $group: {\n      _id: '$customer_id',\n      totalSales: { $sum: '$total_amount' },\n      avgOrderValue: { $avg: '$total_amount' },\n      orderCount: { $sum: 1 }\n    }\n  },\n  { $sort: { totalSales: -1 } }\n]);\n```",
+    "explanation": "The pipeline processes documents through stages: `$match` filters first to leverage index scans, `$group` aggregates per customer, and `$sort` orders the results.",
+    "tags": [
+      "mongodb",
+      "aggregation-pipeline",
+      "nosql",
+      "grouping"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be18"
+    }
+  },
+  {
+    "question_id": "OS-001",
+    "topic": "Operating Systems",
+    "question": "What is the difference between a Process and a Thread?",
+    "difficulty": "Beginner",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "answer": "A process is an executing instance of a program with its own independent memory space, file handles, and PCB. A thread is a lightweight execution unit within a process that shares the process's code, data, and heap, but has its own stack and registers.",
+    "explanation": "Creating or context-switching processes is expensive due to virtual memory page table swaps. Threads share memory, making context switching faster but requiring synchronization mechanisms to avoid race conditions.",
+    "tags": [
+      "os",
+      "process",
+      "thread",
+      "concurrency",
+      "memory"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be19"
+    }
+  },
+  {
+    "question_id": "OS-002",
+    "topic": "Operating Systems",
+    "question": "What are the four Coffman conditions necessary for a Deadlock to occur, and how can one condition be prevented?",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "answer": "Conditions: 1. Mutual Exclusion. 2. Hold and Wait. 3. No Preemption. 4. Circular Wait. Prevention: Break Circular Wait by imposing a strict global ordering on all resources such that processes must acquire resources in strictly increasing numerical order.",
+    "explanation": "If any one of the four conditions is invalidated, a deadlock is mathematically impossible. Resource ordering eliminates cycles in the Resource Allocation Graph.",
+    "tags": [
+      "os",
+      "deadlock",
+      "coffman-conditions",
+      "concurrency"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be1a"
+    }
+  },
+  {
+    "question_id": "OS-003",
+    "topic": "Operating Systems",
+    "question": "Explain Virtual Memory, Paging, and what causes a Page Fault and Thrashing.",
+    "difficulty": "Advanced",
+    "question_type": "Scenario-Based",
+    "job_role": "Software Engineer",
+    "answer": "Virtual memory maps virtual addresses to physical RAM frames via page tables. A page fault occurs when a referenced page is not currently in physical memory, requiring the OS to fetch it from disk swap. Thrashing occurs when the system spends more time paging data between disk and RAM than executing instructions, caused by insufficient RAM for active working sets.",
+    "explanation": "When thrashing occurs, CPU utilization plummets while disk I/O saturates. The OS scheduler must decrease the degree of multiprogramming to allow active processes to retain their working sets.",
+    "tags": [
+      "os",
+      "virtual-memory",
+      "paging",
+      "thrashing",
+      "page-fault"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be1b"
+    }
+  },
+  {
+    "question_id": "CN-001",
+    "topic": "Computer Networks",
+    "question": "Compare TCP and UDP protocols. When would you use UDP over TCP?",
+    "difficulty": "Beginner",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "answer": "TCP is connection-oriented, reliable, guarantees packet ordering, and features flow/congestion control. UDP is connectionless, unreliable, lightweight, and unordered. Use UDP for real-time video streaming, DNS lookups, VoIP, and online multiplayer gaming where speed and low latency are prioritized over 100% packet delivery.",
+    "explanation": "TCP establishes state via a 3-way handshake (SYN, SYN-ACK, ACK) and retransmits dropped packets. UDP avoids handshake and retransmission latency.",
+    "tags": [
+      "networks",
+      "tcp",
+      "udp",
+      "transport-layer",
+      "protocols"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be1c"
+    }
+  },
+  {
+    "question_id": "CN-002",
+    "topic": "Computer Networks",
+    "question": "Walk through what happens step-by-step when you type 'https://www.google.com' into your browser and press Enter.",
+    "difficulty": "Intermediate",
+    "question_type": "Scenario-Based",
+    "job_role": "Full Stack Developer",
+    "answer": "1. Browser checks DNS cache (browser, OS, router, ISP resolver) to resolve domain to IP. 2. TCP 3-way handshake established with server IP on port 443. 3. TLS handshake completes (certificate verification, key exchange, encryption negotiation). 4. Browser sends HTTP GET request. 5. Server processes request and returns HTTP 200 response with HTML payload. 6. Browser parses HTML, fetches CSS/JS, and renders DOM.",
+    "explanation": "This classic question tests holistic understanding of DNS, transport layer (TCP), transport security (TLS), HTTP protocol semantics, and browser rendering engines.",
+    "tags": [
+      "networks",
+      "dns",
+      "http",
+      "tls",
+      "web-architecture"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be1d"
+    }
+  },
+  {
+    "question_id": "CN-003",
+    "topic": "Computer Networks",
+    "question": "Explain how HTTPS achieves both confidentiality and authenticity using asymmetric and symmetric encryption.",
+    "difficulty": "Advanced",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "answer": "HTTPS uses TLS. During the initial TLS handshake, asymmetric encryption (e.g. RSA or Elliptic Curve Diffie-Hellman) and digital certificates signed by Certificate Authorities (CAs) are used to authenticate the server and securely exchange a shared session key. Once agreed, fast symmetric encryption (e.g., AES-GCM) is used to encrypt all actual data transfer.",
+    "explanation": "Asymmetric encryption is computationally expensive for large payloads. By using asymmetric keys only for authentication and session key derivation, HTTPS combines high cryptographic security with wire-speed performance.",
+    "tags": [
+      "networks",
+      "security",
+      "https",
+      "tls",
+      "cryptography"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be1e"
+    }
+  },
+  {
+    "question_id": "ML-001",
+    "topic": "Machine Learning",
+    "question": "What is the Bias-Variance tradeoff in supervised machine learning?",
+    "difficulty": "Beginner",
+    "question_type": "Conceptual",
+    "job_role": "Machine Learning Engineer",
+    "answer": "Bias is error caused by overly simplistic model assumptions (underfitting). Variance is error caused by excessive model sensitivity to training data noise (overfitting). The tradeoff states that decreasing bias increases variance and vice versa; optimal generalization requires balancing both.",
+    "explanation": "High bias models (e.g., simple linear regression on non-linear data) have high training and testing error. High variance models (e.g., deep unpruned decision trees) have near-zero training error but poor test set accuracy.",
+    "tags": [
+      "ml",
+      "bias-variance",
+      "overfitting",
+      "underfitting"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be1f"
+    }
+  },
+  {
+    "question_id": "ML-002",
+    "topic": "Machine Learning",
+    "question": "How does a Decision Tree split nodes? Explain Gini Impurity and Information Gain (Entropy).",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Data Scientist",
+    "answer": "Decision trees recursively split features to maximize purity in child nodes. Gini Impurity measures the probability of incorrectly classifying a randomly chosen element: Gini = 1 - sum(p_i^2). Entropy measures disorder/information content: Entropy = -sum(p_i * log2(p_i)). Information Gain is the reduction in entropy after a split.",
+    "explanation": "Algorithms like CART use Gini Impurity (computationally faster as it avoids logarithms), while ID3/C4.5 use Information Gain and Gain Ratio.",
+    "tags": [
+      "ml",
+      "decision-trees",
+      "entropy",
+      "gini-impurity",
+      "algorithms"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be20"
+    }
+  },
+  {
+    "question_id": "ML-003",
+    "topic": "Machine Learning",
+    "question": "You have a dataset with severe class imbalance (99% negative, 1% positive). Why is Accuracy misleading, and what metrics and techniques should you use?",
+    "difficulty": "Advanced",
+    "question_type": "Scenario-Based",
+    "job_role": "Data Scientist",
+    "answer": "A naive model predicting 'negative' for every sample achieves 99% accuracy while detecting zero true positives. Instead, evaluate using Precision, Recall, F1-Score, and PR-AUC. Mitigation techniques include SMOTE (synthetic oversampling), random undersampling, focal loss, or adjusting class weights (`class_weight='balanced'`).",
+    "explanation": "In medical diagnosis or fraud detection, false negatives are catastrophic. Recall measures the fraction of actual positives captured, and Precision-Recall curves are more informative than ROC-AUC when positive instances are rare.",
+    "tags": [
+      "ml",
+      "class-imbalance",
+      "evaluation-metrics",
+      "f1-score",
+      "smote"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be21"
+    }
+  },
+  {
+    "question_id": "DA-001",
+    "topic": "Data Analysis",
+    "question": "How do you detect and handle missing data and outliers in a Pandas DataFrame?",
+    "difficulty": "Beginner",
+    "question_type": "Programming",
+    "job_role": "Data Analyst",
+    "answer": "Missing values: detect with `df.isnull().sum()`, handle by dropping (`df.dropna()`) or imputation (`df.fillna(df.median())`). Outliers: detect using IQR method (Q1 - 1.5*IQR to Q3 + 1.5*IQR) or Z-score (> 3 standard deviations); handle by capping (winsorization), filtering, or transforming (log scale).",
+    "explanation": "Mean imputation can be distorted by outliers, so median is often preferred for skewed numerical data. Categorical missing values are commonly imputed with mode or an explicit 'Unknown' category.",
+    "tags": [
+      "data-analysis",
+      "pandas",
+      "data-cleaning",
+      "outliers",
+      "imputation"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be22"
+    }
+  },
+  {
+    "question_id": "DA-002",
+    "topic": "Data Analysis",
+    "question": "Explain the difference between Correlation and Causation. Provide an example where correlation does not imply causation.",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Data Analyst",
+    "answer": "Correlation measures statistical association between two variables. Causation implies that a change in one variable directly produces a change in the other. Example: Ice cream sales and drowning incidents correlate strongly, but both are caused by a confounding variable (hot summer weather), not by each other.",
+    "explanation": "Confounding variables and reverse causality often create spurious correlations. Establishing causation requires controlled experiments (A/B testing) or causal inference techniques like Instrumental Variables.",
+    "tags": [
+      "data-analysis",
+      "statistics",
+      "correlation",
+      "causation",
+      "hypothesis-testing"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be23"
+    }
+  },
+  {
+    "question_id": "DA-003",
+    "topic": "Data Analysis",
+    "question": "Demonstrate how to perform group aggregations and create a pivot table in Pandas to analyze monthly revenue by product category.",
+    "difficulty": "Advanced",
+    "question_type": "Programming",
+    "job_role": "Data Analyst",
+    "answer": "```python\n# Using groupby:\nmonthly_rev = df.groupby(['month', 'category'])['revenue'].sum().reset_index()\n\n# Using pivot_table:\npivot_df = df.pivot_table(index='month', columns='category', values='revenue', aggfunc='sum', fill_value=0)\n```",
+    "explanation": "`pivot_table` reshapes the data into wide format, making it directly suitable for time series plotting and heatmap visualization with Matplotlib/Seaborn.",
+    "tags": [
+      "data-analysis",
+      "pandas",
+      "pivot-table",
+      "aggregation"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be24"
+    }
+  },
+  {
+    "question_id": "PS-001",
+    "topic": "Problem-Solving Skills",
+    "question": "Describe your systematic approach to solving a complex coding problem when you don't immediately know the solution.",
+    "difficulty": "Beginner",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "answer": "1. Clarify inputs, outputs, constraints, and edge cases (nulls, empty lists, duplicates). 2. Walk through a small manual example. 3. Formulate a brute-force approach and analyze its Big-O. 4. Identify bottlenecks and optimize using appropriate data structures (hash maps, two pointers). 5. Write clean, modular code. 6. Test edge cases manually before execution.",
+    "explanation": "Interviewers evaluate structured thought processes and communication just as much as final syntax. Breaking problems into small verifiable steps prevents getting stuck.",
+    "tags": [
+      "problem-solving",
+      "interview-strategy",
+      "methodology"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be25"
+    }
+  },
+  {
+    "question_id": "PS-002",
+    "topic": "Problem-Solving Skills",
+    "question": "Given an array of integers and a target sum, describe how to find all unique pairs that add up to the target in O(N) time.",
+    "difficulty": "Intermediate",
+    "question_type": "Programming",
+    "job_role": "Software Engineer",
+    "answer": "Use a Hash Set to track seen numbers. For each number x in the array, check if target - x is in the seen set. If yes, record the pair (min(x, target-x), max(x, target-x)). Add x to the seen set. Store unique pairs in a result set to avoid duplicate pairs.",
+    "explanation": "Lookup and insertion in a Hash Set take O(1) average time, reducing the naive O(N^2) nested loop search to a single O(N) linear scan.",
+    "tags": [
+      "problem-solving",
+      "two-sum",
+      "hash-table",
+      "optimization"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be26"
+    }
+  },
+  {
+    "question_id": "PS-003",
+    "topic": "Problem-Solving Skills",
+    "question": "A production service is suddenly experiencing intermittent 504 Gateway Timeouts. How do you isolate the root cause?",
+    "difficulty": "Advanced",
+    "question_type": "Scenario-Based",
+    "job_role": "Backend Developer",
+    "answer": "1. Check monitoring dashboards (CPU, RAM, network, connection pool metrics). 2. Inspect reverse proxy / load balancer logs to isolate affected endpoints and upstream servers. 3. Examine database query latency and slow query logs for locking or unindexed queries. 4. Check downstream microservice dependency response times. 5. Check garbage collection pauses or thread pool exhaustion in application runtimes.",
+    "explanation": "504 indicates an upstream gateway timed out waiting for a backend response. Systematic isolation starting from the edge balancer down to database and third-party APIs rapidly pinpoints whether the bottleneck is database locks, server saturation, or network congestion.",
+    "tags": [
+      "problem-solving",
+      "troubleshooting",
+      "system-design",
+      "production-incident"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T04:19:00.956Z"
+    },
+    "_id": {
+      "$oid": "6affca341a8b8e964f23be27"
+    }
+  },
+  {
+    "question_id": "API-TDB-0CA46622",
+    "topic": "Operating Systems",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "question": "In CSS, which of these values CANNOT be used with the \"position\" property?\n\nOptions: absolute | center | relative | static",
+    "answer": "center",
+    "explanation": "Canonical Answer: **center**.\n\nKey concept evaluating foundational principles in Operating Systems. Distractors included: static, absolute, relative.",
+    "tags": [
+      "api-streamed",
+      "technical",
+      "operating-systems"
+    ],
+    "source": "Live Online Computer Science API",
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e53"
+    }
+  },
+  {
+    "question_id": "API-TDB-85D6F170",
+    "topic": "Operating Systems",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "question": "In HTML, which non-standard tag used to be be used to make elements scroll across the viewport?\n\nOptions: <marquee></marquee> | <move></move> | <scroll></scroll> | <slide></slide>",
+    "answer": "<marquee></marquee>",
+    "explanation": "Canonical Answer: **<marquee></marquee>**.\n\nKey concept evaluating foundational principles in Operating Systems. Distractors included: <scroll></scroll>, <move></move>, <slide></slide>.",
+    "tags": [
+      "api-streamed",
+      "technical",
+      "operating-systems"
+    ],
+    "source": "Live Online Computer Science API",
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e54"
+    }
+  },
+  {
+    "question_id": "API-TDB-87E76CFC",
+    "topic": "Operating Systems",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "question": "What is the number of keys on a standard Windows Keyboard?\n\nOptions: 104 | 64 | 76 | 94",
+    "answer": "104",
+    "explanation": "Canonical Answer: **104**.\n\nKey concept evaluating foundational principles in Operating Systems. Distractors included: 64, 94, 76.",
+    "tags": [
+      "api-streamed",
+      "technical",
+      "operating-systems"
+    ],
+    "source": "Live Online Computer Science API",
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e55"
+    }
+  },
+  {
+    "question_id": "API-TDB-6E1D1F66",
+    "topic": "Operating Systems",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "question": "In programming, what do you call functions with the same name but different implementations?\n\nOptions: Abstracting | Inheriting | Overloading | Overriding",
+    "answer": "Overloading",
+    "explanation": "Canonical Answer: **Overloading**.\n\nKey concept evaluating foundational principles in Operating Systems. Distractors included: Overriding, Abstracting, Inheriting.",
+    "tags": [
+      "api-streamed",
+      "technical",
+      "operating-systems"
+    ],
+    "source": "Live Online Computer Science API",
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e56"
+    }
+  },
+  {
+    "question_id": "API-TDB-2F5A0985",
+    "topic": "Operating Systems",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "question": "On which computer hardware device is the BIOS chip located?\n\nOptions: Central Processing Unit | Graphics Processing Unit | Hard Disk Drive | Motherboard",
+    "answer": "Motherboard",
+    "explanation": "Canonical Answer: **Motherboard**.\n\nKey concept evaluating foundational principles in Operating Systems. Distractors included: Hard Disk Drive, Central Processing Unit, Graphics Processing Unit.",
+    "tags": [
+      "api-streamed",
+      "technical",
+      "operating-systems"
+    ],
+    "source": "Live Online Computer Science API",
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e57"
+    }
+  },
+  {
+    "question_id": "API-TDB-71929255",
+    "topic": "Operating Systems",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "question": "AMD created the first consumer 64-bit processor.\n\nFormat: True | False",
+    "answer": "True",
+    "explanation": "Canonical Answer: **True**.\n\nKey concept evaluating foundational principles in Operating Systems. Distractors included: False.",
+    "tags": [
+      "api-streamed",
+      "technical",
+      "operating-systems"
+    ],
+    "source": "Live Online Computer Science API",
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e58"
+    }
+  },
+  {
+    "question_id": "API-TDB-9B91E204",
+    "topic": "Operating Systems",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "question": "It's not possible to format a write-protected DVD-R Hard Disk.\n\nFormat: True | False",
+    "answer": "True",
+    "explanation": "Canonical Answer: **True**.\n\nKey concept evaluating foundational principles in Operating Systems. Distractors included: False.",
+    "tags": [
+      "api-streamed",
+      "technical",
+      "operating-systems"
+    ],
+    "source": "Live Online Computer Science API",
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e59"
+    }
+  },
+  {
+    "question_id": "API-TDB-39A09133",
+    "topic": "Python Programming",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "question": "Which internet company began life as an online bookstore called 'Cadabra'?\n\nOptions: Amazon | Overstock | Shopify | eBay",
+    "answer": "Amazon",
+    "explanation": "Canonical Answer: **Amazon**.\n\nKey concept evaluating foundational principles in Python Programming. Distractors included: eBay, Overstock, Shopify.",
+    "tags": [
+      "api-streamed",
+      "technical",
+      "python-programming"
+    ],
+    "source": "Live Online Computer Science API",
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e5a"
+    }
+  },
+  {
+    "question_id": "API-TDB-BF79405A",
+    "topic": "Problem-Solving Skills",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "question": "The ARM computer chip was originally developed by Acorn Computers.\n\nFormat: True | False",
+    "answer": "True",
+    "explanation": "Canonical Answer: **True**.\n\nKey concept evaluating foundational principles in Problem-Solving Skills. Distractors included: False.",
+    "tags": [
+      "api-streamed",
+      "technical",
+      "problem-solving-skills"
+    ],
+    "source": "Live Online Computer Science API",
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e5b"
+    }
+  },
+  {
+    "question_id": "API-TDB-5A99546F",
+    "topic": "Computer Networks",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "question": "To bypass US Munitions Export Laws, the creator of the PGP published all the source code in book form. \n\nFormat: True | False",
+    "answer": "True",
+    "explanation": "Canonical Answer: **True**.\n\nKey concept evaluating foundational principles in Computer Networks. Distractors included: False.",
+    "tags": [
+      "api-streamed",
+      "technical",
+      "computer-networks"
+    ],
+    "source": "Live Online Computer Science API",
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e5c"
+    }
+  },
+  {
+    "question_id": "TECH-INT-PY01",
+    "topic": "Python Programming",
+    "difficulty": "Intermediate",
+    "question_type": "Programming",
+    "job_role": "Backend Developer",
+    "question": "Explain Python generators and implement a generator function that yields the cumulative moving average of a streaming sequence.",
+    "answer": "```python\ndef cumulative_moving_average():\n    total = 0.0\n    count = 0\n    while True:\n        val = yield (total / count if count > 0 else 0.0)\n        if val is not None:\n            total += val\n            count += 1\n```\nGenerators use `yield` to preserve execution context and produce values lazily on demand.",
+    "explanation": "Generators operate in O(1) memory space regardless of stream size by maintaining local state across `next()` and `send()` calls.",
+    "tags": [
+      "python",
+      "generators",
+      "yield",
+      "streaming"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e5d"
+    }
+  },
+  {
+    "question_id": "TECH-INT-PY02",
+    "topic": "Python Programming",
+    "difficulty": "Intermediate",
+    "question_type": "Programming",
+    "job_role": "Software Engineer",
+    "question": "Write a retry decorator in Python that catches specified exceptions and retries a function up to N times with exponential backoff.",
+    "answer": "```python\nimport time\nfrom functools import wraps\n\ndef retry_backoff(max_retries=3, delay=1.0, backoff=2.0, exceptions=(Exception,)):\n    def decorator(func):\n        @wraps(func)\n        def wrapper(*args, **kwargs):\n            current_delay = delay\n            for attempt in range(1, max_retries + 1):\n                try:\n                    return func(*args, **kwargs)\n                except exceptions as e:\n                    if attempt == max_retries:\n                        raise\n                    time.sleep(current_delay)\n                    current_delay *= backoff\n        return wrapper\n    return decorator\n```",
+    "explanation": "Decorators with arguments require a 3-tier wrapper closure. `@wraps(func)` preserves original docstrings, signatures, and module metadata.",
+    "tags": [
+      "python",
+      "decorators",
+      "backoff",
+      "resilience"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e5e"
+    }
+  },
+  {
+    "question_id": "TECH-INT-DSA01",
+    "topic": "Data Structures and Algorithms",
+    "difficulty": "Intermediate",
+    "question_type": "Programming",
+    "job_role": "Software Engineer",
+    "question": "Given the root of a Binary Search Tree (BST), explain how to validate if it is a valid BST (every node in left subtree is strictly less, and right subtree strictly greater).",
+    "answer": "Use recursive bounds checking passing allowable (min_val, max_val) range:\n```python\ndef is_valid_bst(root, min_val=float('-inf'), max_val=float('inf')):\n    if not root:\n        return True\n    if not (min_val < root.val < max_val):\n        return False\n    return (is_valid_bst(root.left, min_val, root.val) and\n            is_valid_bst(root.right, root.val, max_val))\n```",
+    "explanation": "Checking only immediate children (`node.left < node` and `node.right > node`) is insufficient because descendants must satisfy global bounds. Traversing In-order and verifying strictly increasing values is an alternative O(N) approach.",
+    "tags": [
+      "dsa",
+      "bst",
+      "trees",
+      "recursion"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e5f"
+    }
+  },
+  {
+    "question_id": "TECH-INT-DSA02",
+    "topic": "Data Structures and Algorithms",
+    "difficulty": "Intermediate",
+    "question_type": "Programming",
+    "job_role": "Software Engineer",
+    "question": "Explain how to detect and remove a cycle in a singly linked list in O(N) time and O(1) space.",
+    "answer": "1. Use Floyd's Tortoise and Hare algorithm: move `slow` by 1 step and `fast` by 2 steps until they meet.\n2. Reset `slow` to `head`. Move both `slow` and `fast` 1 step at a time until `slow.next == fast.next`.\n3. The node `fast.next` is the start of the cycle; break it by setting `fast.next = None`.",
+    "explanation": "The distance traveled by slow and fast satisfies `2 * (L + k) = L + k + n*C`, where L is distance to cycle start, k is offset inside cycle, and C is cycle circumference.",
+    "tags": [
+      "dsa",
+      "linked-list",
+      "floyd-cycle",
+      "pointers"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e60"
+    }
+  },
+  {
+    "question_id": "TECH-INT-OOP01",
+    "topic": "Object-Oriented Programming",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "question": "Explain the Open/Closed Principle (OCP) and demonstrate how it is achieved using polymorphism or strategy interfaces.",
+    "answer": "The Open/Closed Principle states that software entities (classes, modules, functions) should be open for extension, but closed for modification. Instead of modifying an existing class with conditional if/elif statements to support new payment methods, define an abstract `PaymentStrategy` interface with a `pay()` method. New payment types extend the interface without altering existing code.",
+    "explanation": "Adhering to OCP prevents regression bugs in tested production code when adding new business requirements.",
+    "tags": [
+      "oop",
+      "solid",
+      "open-closed",
+      "design-patterns"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e61"
+    }
+  },
+  {
+    "question_id": "TECH-INT-OOP02",
+    "topic": "Object-Oriented Programming",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "question": "What is the Dependency Inversion Principle (DIP) in SOLID, and how does Inversion of Control (IoC) relate to it?",
+    "answer": "DIP states: 1. High-level modules should not depend on low-level modules; both should depend on abstractions. 2. Abstractions should not depend on details; details should depend on abstractions. Inversion of Control is the architectural practice where the framework or container injects dependencies at runtime rather than classes instantiating them directly.",
+    "explanation": "DIP facilitates unit testing with mock implementations and decouples business logic from external database/API implementations.",
+    "tags": [
+      "oop",
+      "solid",
+      "dip",
+      "dependency-injection"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e62"
+    }
+  },
+  {
+    "question_id": "TECH-INT-DBMS01",
+    "topic": "Database Management Systems",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Backend Developer",
+    "question": "Explain the difference between Optimistic Concurrency Control and Pessimistic Concurrency Control in relational databases.",
+    "answer": "Pessimistic Concurrency Control locks rows (e.g. `SELECT FOR UPDATE`) assuming conflicts will happen, preventing other transactions from modifying data until the lock releases. Optimistic Concurrency Control does not lock records during read; instead, it uses version numbers or timestamps, verifying at commit time that no concurrent transaction modified the row (rolling back if a conflict occurred).",
+    "explanation": "Pessimistic locking is best for high-contention write workloads; Optimistic concurrency is best for read-heavy workloads with infrequent collisions.",
+    "tags": [
+      "dbms",
+      "concurrency",
+      "locking",
+      "transactions"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e63"
+    }
+  },
+  {
+    "question_id": "TECH-INT-DBMS02",
+    "topic": "Database Management Systems",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Backend Developer",
+    "question": "Why do relational databases use B+ Trees rather than standard Binary Search Trees or Hash Tables for disk storage indexes?",
+    "answer": "B+ Trees have high fan-out (hundreds of child pointers per node), which minimizes disk I/O seek operations (tree height is typically 3\u20134 for millions of rows). Furthermore, all leaf nodes in a B+ Tree are sequentially linked in a doubly linked list, enabling O(log N) point lookups as well as ultra-fast sequential range scans.",
+    "explanation": "Disk block reads fetch 4KB\u201316KB per page. B+ Tree nodes fit perfectly into disk blocks, whereas BSTs cause individual disk seeks for every node traversal.",
+    "tags": [
+      "dbms",
+      "b-plus-tree",
+      "indexing",
+      "disk-io"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e64"
+    }
+  },
+  {
+    "question_id": "TECH-INT-SQL01",
+    "topic": "SQL and MongoDB",
+    "difficulty": "Intermediate",
+    "question_type": "Programming",
+    "job_role": "Backend Developer",
+    "question": "Write an SQL query using Window Functions to find the top 3 highest-paid employees in each department.",
+    "answer": "```sql\nWITH RankedSalaries AS (\n    SELECT \n        employee_id, \n        name, \n        department_id, \n        salary,\n        DENSE_RANK() OVER (PARTITION BY department_id ORDER BY salary DESC) as rank_num\n    FROM employees\n)\nSELECT employee_id, name, department_id, salary\nFROM RankedSalaries\nWHERE rank_num <= 3;\n```",
+    "explanation": "`PARTITION BY department_id` creates independent windows per department; `DENSE_RANK()` assigns ranks without skipping numbers on tied salaries.",
+    "tags": [
+      "sql",
+      "window-functions",
+      "dense-rank",
+      "partition-by"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e65"
+    }
+  },
+  {
+    "question_id": "TECH-INT-SQL02",
+    "topic": "SQL and MongoDB",
+    "difficulty": "Intermediate",
+    "question_type": "Programming",
+    "job_role": "Backend Developer",
+    "question": "Write a MongoDB Aggregation Pipeline to compute the average order amount and total revenue grouped by customer tier for completed orders.",
+    "answer": "```javascript\ndb.orders.aggregate([\n  { $match: { status: \"completed\" } },\n  {\n    $group: {\n      _id: \"$customer_tier\",\n      total_revenue: { $sum: \"$amount\" },\n      avg_order_amount: { $avg: \"$amount\" },\n      order_count: { $sum: 1 }\n    }\n  },\n  { $sort: { total_revenue: -1 } }\n])\n```",
+    "explanation": "Aggregation pipelines process documents sequentially in memory-efficient stages: filtering early with `$match` reduces data volume prior to `$group`.",
+    "tags": [
+      "mongodb",
+      "aggregation",
+      "grouping",
+      "pipelines"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e66"
+    }
+  },
+  {
+    "question_id": "TECH-INT-OS01",
+    "topic": "Operating Systems",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "question": "What is the difference between a Mutex and a Counting Semaphore? Can a thread other than the one that locked a Mutex unlock it?",
+    "answer": "A Mutex (Mutual Exclusion) has ownership semantics: only the specific thread that acquired the lock is permitted to unlock it (binary lock). A Counting Semaphore is a signaling mechanism maintaining an integer counter (permitting up to N concurrent threads), and any thread can signal/release it.",
+    "explanation": "Using a Mutex prevents priority inversion issues through protocols like priority inheritance, whereas semaphores coordinate producer-consumer buffer capacities.",
+    "tags": [
+      "os",
+      "concurrency",
+      "mutex",
+      "semaphore",
+      "synchronization"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e67"
+    }
+  },
+  {
+    "question_id": "TECH-INT-OS02",
+    "topic": "Operating Systems",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "question": "Explain Demand Paging and what sequence of events occurs when a Page Fault is raised by the CPU Memory Management Unit (MMU).",
+    "answer": "1. MMU detects the valid bit in the page table entry is 0 and triggers a page fault hardware trap.\n2. OS kernel traps to page fault handler, saving execution context.\n3. OS checks if the access is valid (if invalid address, SIGSEGV). If valid, locates an empty physical frame (or evicts a page using LRU algorithm).\n4. Issues disk I/O to load the requested page from swap/backing store into RAM frame.\n5. Updates page table entry, sets valid bit = 1, and restarts the faulted instruction.",
+    "explanation": "Demand paging allows running applications whose virtual memory size exceeds physical RAM capacity.",
+    "tags": [
+      "os",
+      "virtual-memory",
+      "page-fault",
+      "mmu"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e68"
+    }
+  },
+  {
+    "question_id": "TECH-INT-NET01",
+    "topic": "Computer Networks",
+    "difficulty": "Intermediate",
+    "question_type": "Scenario-Based",
+    "job_role": "Software Engineer",
+    "question": "Walk through the TCP 3-way handshake process. What packets are exchanged, and what happens if the final ACK is dropped?",
+    "answer": "1. Client sends `SYN` (synchronize seq=x).\n2. Server responds with `SYN-ACK` (seq=y, ack=x+1).\n3. Client sends `ACK` (ack=y+1).\nIf the final ACK is dropped, the server will retransmit the SYN-ACK after a timer timeout. When the client attempts to send initial application data, the server recognizes the ACK and transitions to ESTABLISHED.",
+    "explanation": "The 3-way handshake prevents duplicate old connection requests from establishing false states and synchronizes initial sequence numbers.",
+    "tags": [
+      "networks",
+      "tcp",
+      "handshake",
+      "transport-layer"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e69"
+    }
+  },
+  {
+    "question_id": "TECH-INT-NET02",
+    "topic": "Computer Networks",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "question": "Describe the complete DNS resolution lifecycle when a user types a new domain URL into their browser for the first time.",
+    "answer": "1. Browser checks local cache -> OS checks resolver cache and `/etc/hosts`.\n2. Queries Recursive Resolver (ISP or 8.8.8.8).\n3. Recursive Resolver queries DNS Root Name Server (`.`), receiving TLD server IP (`.com`).\n4. Queries TLD Name Server (`.com`), receiving Authoritative Name Server IP.\n5. Queries Authoritative Name Server, receiving the A or AAAA record IP address.\n6. Resolver caches answer with TTL and returns IP to browser.",
+    "explanation": "Hierarchical DNS resolution delegates authority across decentralized zones, ensuring resilience and scalable namespace management.",
+    "tags": [
+      "networks",
+      "dns",
+      "web",
+      "resolution"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e6a"
+    }
+  },
+  {
+    "question_id": "TECH-INT-ML01",
+    "topic": "Machine Learning",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Machine Learning Engineer",
+    "question": "Explain the difference between Bagging (e.g. Random Forest) and Boosting (e.g. Gradient Boosting / XGBoost) ensemble methods.",
+    "answer": "Bagging (Bootstrap Aggregating) trains multiple base learners in parallel on independent bootstrap samples of the data and averages predictions to reduce Variance. Boosting trains base learners sequentially, where each new model focuses on correcting the errors/residuals of the previous models, primarily reducing Bias.",
+    "explanation": "Random Forests reduce overfitting through decorrelated parallel trees. Gradient Boosting builds additive trees minimizing a differentiable loss function.",
+    "tags": [
+      "ml",
+      "bagging",
+      "boosting",
+      "random-forest",
+      "gradient-boosting"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e6b"
+    }
+  },
+  {
+    "question_id": "TECH-INT-ML02",
+    "topic": "Machine Learning",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Data Scientist",
+    "question": "Why is Accuracy an unreliable metric for imbalanced datasets (e.g., 99% negative, 1% fraud), and what metrics should be used instead?",
+    "answer": "A naive model predicting 'no fraud' 100% of the time achieves 99% accuracy while failing completely at its objective. For imbalanced classes, evaluate Precision (positive predictive value), Recall (sensitivity / fraud detection rate), F1-Score (harmonic mean of precision and recall), and PR-AUC (Precision-Recall Area Under Curve).",
+    "explanation": "PR-AUC focuses on the minority positive class without being inflated by overwhelming true negatives.",
+    "tags": [
+      "ml",
+      "evaluation",
+      "precision",
+      "recall",
+      "imbalance"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e6c"
+    }
+  },
+  {
+    "question_id": "TECH-INT-DA01",
+    "topic": "Data Analysis",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Data Analyst",
+    "question": "Explain Simpson's Paradox in statistical data analysis with a practical scenario.",
+    "answer": "Simpson's Paradox occurs when a statistical trend appears in several different groups of data, but completely disappears or reverses when the groups are combined together. Example: Hospital A has higher overall mortality than Hospital B, but Hospital A accepts significantly more critical-care emergency patients. When controlling for patient severity, Hospital A has better survival rates in every subgroup.",
+    "explanation": "Confounding lurking variables distort aggregate relationships. Always segment data across relevant dimensions to prevent erroneous conclusions.",
+    "tags": [
+      "data-analysis",
+      "statistics",
+      "simpsons-paradox",
+      "confounding"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff021aa989136a748e6d"
+    }
+  },
+  {
+    "question_id": "TECH-INT-DA02",
+    "topic": "Data Analysis",
+    "difficulty": "Intermediate",
+    "question_type": "Programming",
+    "job_role": "Data Analyst",
+    "question": "How do you detect and filter statistical outliers in a Pandas Series using the Interquartile Range (IQR) method?",
+    "answer": "```python\nQ1 = df['value'].quantile(0.25)\nQ3 = df['value'].quantile(0.75)\nIQR = Q3 - Q1\nlower_bound = Q1 - 1.5 * IQR\nupper_bound = Q3 + 1.5 * IQR\n\n# Filter out outliers:\nclean_df = df[(df['value'] >= lower_bound) & (df['value'] <= upper_bound)]\n```",
+    "explanation": "The IQR rule identifies values lying beyond 1.5 times the inner 50% spread, providing non-parametric outlier resistance unaffected by extreme skews.",
+    "tags": [
+      "data-analysis",
+      "pandas",
+      "iqr",
+      "outliers"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff031aa989136a748e6e"
+    }
+  },
+  {
+    "question_id": "TECH-INT-PS01",
+    "topic": "Problem-Solving Skills",
+    "difficulty": "Intermediate",
+    "question_type": "Programming",
+    "job_role": "Software Engineer",
+    "question": "Given an array of integers, design an algorithm to find all unique triplets `[nums[i], nums[j], nums[k]]` such that `nums[i] + nums[j] + nums[k] == 0` in O(N^2) time.",
+    "answer": "1. Sort the array in O(N log N).\n2. Iterate through with pointer `i`. If `nums[i] > 0`, break (no three positive numbers sum to 0). Skip duplicates `nums[i] == nums[i-1]`.\n3. For each `i`, use Two Pointers: `left = i + 1`, `right = n - 1`.\n4. Check `sum = nums[i] + nums[left] + nums[right]`. If sum == 0, record triplet, advance left and right skipping duplicate elements. If sum < 0, `left += 1`. If sum > 0, `right -= 1`.",
+    "explanation": "Sorting transforms the problem into N two-pointer Two-Sum instances, reducing the brute-force O(N^3) complexity down to O(N^2) time with O(1) space.",
+    "tags": [
+      "problem-solving",
+      "three-sum",
+      "two-pointers",
+      "sorting"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff031aa989136a748e6f"
+    }
+  },
+  {
+    "question_id": "TECH-INT-PS02",
+    "topic": "Problem-Solving Skills",
+    "difficulty": "Intermediate",
+    "question_type": "Programming",
+    "job_role": "Software Engineer",
+    "question": "Given an array of positive integers and target sum S, find the minimal length of a contiguous subarray whose sum is greater than or equal to S using the Sliding Window technique.",
+    "answer": "```python\ndef min_subarray_len(target: int, nums: list[int]) -> int:\n    left = 0\n    current_sum = 0\n    min_len = float('inf')\n    for right in range(len(nums)):\n        current_sum += nums[right]\n        while current_sum >= target:\n            min_len = min(min_len, right - left + 1)\n            current_sum -= nums[left]\n            left += 1\n    return min_len if min_len != float('inf') else 0\n```",
+    "explanation": "Both `left` and `right` pointers traverse the array at most once, yielding linear O(N) time complexity and O(1) auxiliary space.",
+    "tags": [
+      "problem-solving",
+      "sliding-window",
+      "subarrays",
+      "algorithms"
+    ],
+    "created_at": {
+      "$date": "2026-11-20T08:04:18.827Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff031aa989136a748e70"
+    }
+  },
+  {
+    "question_id": "API-TDB-2991AED3",
+    "topic": "Computer Networks",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "question": "What does the acronym CDN stand for in terms of networking?\n\nOptions: Compressed Data Network | Computational Data Network | Content Delivery Network | Content Distribution Network",
+    "answer": "Content Delivery Network",
+    "explanation": "Canonical Answer: **Content Delivery Network**.\n\nKey concept evaluating foundational principles in Computer Networks. Distractors included: Content Distribution Network, Computational Data Network, Compressed Data Network.",
+    "tags": [
+      "api-streamed",
+      "technical",
+      "computer-networks"
+    ],
+    "source": "Live Online Computer Science API",
+    "created_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff341aa989136a748e71"
+    }
+  },
+  {
+    "question_id": "API-TDB-1E5C00C0",
+    "topic": "Machine Learning",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "question": "The HTML5 standard was published in 2014.\n\nFormat: True | False",
+    "answer": "True",
+    "explanation": "Canonical Answer: **True**.\n\nKey concept evaluating foundational principles in Machine Learning. Distractors included: False.",
+    "tags": [
+      "api-streamed",
+      "technical",
+      "machine-learning"
+    ],
+    "source": "Live Online Computer Science API",
+    "created_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff341aa989136a748e72"
+    }
+  },
+  {
+    "question_id": "API-TDB-96317A9F",
+    "topic": "Python Programming",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "question": "Which of these is the name for the failed key escrow device introduced by the National Security Agency in 1993?\n\nOptions: Clipper Chip | Enigma Machine | Nautilus | Skipjack",
+    "answer": "Clipper Chip",
+    "explanation": "Canonical Answer: **Clipper Chip**.\n\nKey concept evaluating foundational principles in Python Programming. Distractors included: Enigma Machine, Skipjack, Nautilus.",
+    "tags": [
+      "api-streamed",
+      "technical",
+      "python-programming"
+    ],
+    "source": "Live Online Computer Science API",
+    "created_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff341aa989136a748e73"
+    }
+  },
+  {
+    "question_id": "API-TDB-1C9F1B37",
+    "topic": "Python Programming",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "question": "How many cores does the Intel i7-6950X have?\n\nOptions: 10 | 12 | 4 | 8",
+    "answer": "10",
+    "explanation": "Canonical Answer: **10**.\n\nKey concept evaluating foundational principles in Python Programming. Distractors included: 12, 8, 4.",
+    "tags": [
+      "api-streamed",
+      "technical",
+      "python-programming"
+    ],
+    "source": "Live Online Computer Science API",
+    "created_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff341aa989136a748e74"
+    }
+  },
+  {
+    "question_id": "API-TDB-646DED0C",
+    "topic": "Operating Systems",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "question": "While Apple was formed in California, in which western state was Microsoft founded?\n\nOptions: Arizona | Colorado | New Mexico | Washington",
+    "answer": "New Mexico",
+    "explanation": "Canonical Answer: **New Mexico**.\n\nKey concept evaluating foundational principles in Operating Systems. Distractors included: Washington, Colorado, Arizona.",
+    "tags": [
+      "api-streamed",
+      "technical",
+      "operating-systems"
+    ],
+    "source": "Live Online Computer Science API",
+    "created_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff341aa989136a748e75"
+    }
+  },
+  {
+    "question_id": "API-TDB-653E770C",
+    "topic": "Operating Systems",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "question": "What is the name of the default theme that is installed with Windows XP?\n\nOptions: Bliss | Luna | Neptune | Whistler",
+    "answer": "Luna",
+    "explanation": "Canonical Answer: **Luna**.\n\nKey concept evaluating foundational principles in Operating Systems. Distractors included: Neptune, Whistler, Bliss.",
+    "tags": [
+      "api-streamed",
+      "technical",
+      "operating-systems"
+    ],
+    "source": "Live Online Computer Science API",
+    "created_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff341aa989136a748e76"
+    }
+  },
+  {
+    "question_id": "API-TDB-396AB686",
+    "topic": "Operating Systems",
+    "difficulty": "Intermediate",
+    "question_type": "Conceptual",
+    "job_role": "Software Engineer",
+    "question": "Generally, which component of a computer draws the most power?\n\nOptions: Hard Drive | Power Supply | Processor | Video Card",
+    "answer": "Video Card",
+    "explanation": "Canonical Answer: **Video Card**.\n\nKey concept evaluating foundational principles in Operating Systems. Distractors included: Hard Drive, Processor, Power Supply.",
+    "tags": [
+      "api-streamed",
+      "technical",
+      "operating-systems"
+    ],
+    "source": "Live Online Computer Science API",
+    "created_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-20T08:05:08.789Z"
+    },
+    "_id": {
+      "$oid": "6affff341aa989136a748e77"
+    }
+  }
+]

@@ -1,0 +1,40 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Run AI INTERVIEW PREPARATION SYSTEM (Streamlit - External Terminal)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "streamlit",
+            "args": [
+                "run",
+                "${workspaceFolder}\\app.py"
+            ],
+            "python": "${workspaceFolder}\\venv\\Scripts\\python.exe",
+            "console": "externalTerminal",
+            "justMyCode": true
+        },
+        {
+            "name": "Seed Real MongoDB Question Bank (External Terminal)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "database.seed_questions",
+            "python": "${workspaceFolder}\\venv\\Scripts\\python.exe",
+            "console": "externalTerminal",
+            "justMyCode": true
+        },
+        {
+            "name": "Run Pytest Suite (External Terminal)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "pytest",
+            "args": [
+                "tests/",
+                "-v"
+            ],
+            "python": "${workspaceFolder}\\venv\\Scripts\\python.exe",
+            "console": "externalTerminal",
+            "justMyCode": true
+        }
+    ]
+}

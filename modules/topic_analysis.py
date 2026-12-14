@@ -2,27 +2,114 @@
 import streamlit as st
 import pandas as pd
 from database.collections import get_assessments_collection, to_object_id
+from database.taxonomy import is_technical_ml_field
+from database.question_service import get_student_practice_analytics
 from utils.helpers import calculate_assessment_metrics
-from utils.session_manager import get_current_student
+from utils.session_manager import (
+    get_current_student,
+    get_active_career_field,
+    is_evaluator_mode,
+    get_evaluator_store,
+)
 
 
 def render_topic_analysis_page():
     st.title("🔍 Strong and Weak Topic Analysis")
-    st.write("Detailed diagnostic breakdown of your technical competencies, performance rankings, and personalized learning priorities.")
 
     current_student = get_current_student()
     if not current_student:
         st.warning("⚠️ Please select or create a student profile to view topic analysis.")
         return
 
-    assessments_col = get_assessments_collection()
-    if assessments_col is None:
+    eval_mode = is_evaluator_mode()
+    eval_store = get_evaluator_store()
+    assessments_col = None if eval_mode else get_assessments_collection()
+    if not eval_mode and assessments_col is None:
         st.error("Database unavailable.")
         return
 
     student_id = to_object_id(current_student.get("_id"))
-    # Fetch recent assessments ordered by date desc
-    history = list(assessments_col.find({"student_id": student_id}).sort("created_at", -1).limit(5))
+    active_cat, active_field = get_active_career_field()
+    is_tech = (not active_cat) or is_technical_ml_field(active_cat, active_field)
+
+    # Non-Technical Field Topic Analysis (Driven cleanly by Real MongoDB field practice + domain self-ratings)
+    if not is_tech:
+        st.write(f"Diagnostic breakdown of strong and weak areas for **{active_field}** ({active_cat}).")
+        p_analytics = (
+            eval_store.get("practice_analytics", {})
+            if eval_mode and eval_store
+            else get_student_practice_analytics(student_id, specific_field=active_field)
+        )
+        domain_history = (
+            []
+            if eval_mode
+            else list(
+                assessments_col.find(
+                    {"student_id": student_id, "assessment_type": "domain", "specific_field": active_field}
+                ).sort("created_at", -1).limit(5)
+            )
+        )
+
+        if p_analytics.get("total_sessions", 0) == 0 and not domain_history:
+            st.info(f"ℹ️ No practice sessions or domain ratings recorded for **{active_field}** yet.")
+            c1, c2 = st.columns(2)
+            with c1:
+                if st.button(f"🎯 Practice {active_field} Questions", use_container_width=True, type="primary"):
+                    st.session_state.current_page = "Interview Question Generator"
+                    st.rerun()
+            with c2:
+                if st.button("📝 Rate Domain Topics", use_container_width=True):
+                    st.session_state.current_page = "Skill Assessment"
+                    st.rerun()
+            return
+
+        if p_analytics.get("total_sessions", 0) > 0:
+            st.subheader(f"🎯 Practice Topic Analysis — {active_field}")
+            cp1, cp2, cp3 = st.columns(3)
+            cp1.metric("Practice Sessions", p_analytics["total_sessions"])
+            cp2.metric("Questions Attempted", p_analytics["total_questions"])
+            cp3.metric("Field Accuracy", f"{p_analytics['overall_accuracy']}%")
+
+            topic_perf = p_analytics.get("topic_performance", {})
+            if topic_perf:
+                df_tp = pd.DataFrame([
+                    {
+                        "Topic": t,
+                        "Attempted": d["total"],
+                        "Correct / Complete": d["correct"],
+                        "Accuracy (%)": d["accuracy"],
+                        "Status": "🟢 Strong" if d["accuracy"] >= 75 else ("🟡 Moderate" if d["accuracy"] >= 50 else "🔴 Weak (Priority)"),
+                    }
+                    for t, d in topic_perf.items()
+                ]).sort_values(by="Accuracy (%)", ascending=False)
+                st.dataframe(df_tp, use_container_width=True, hide_index=True)
+
+            if p_analytics.get("weak_practice_topics"):
+                st.error(f"⚠️ **Weak {active_field} Topics (<50%):** {', '.join(p_analytics['weak_practice_topics'])}")
+            if p_analytics.get("strong_practice_topics"):
+                st.success(f"🟢 **Strong {active_field} Topics (>=75%):** {', '.join(p_analytics['strong_practice_topics'])}")
+
+        if domain_history:
+            st.divider()
+            st.subheader(f"📋 Domain Self-Assessment Rankings — {active_field}")
+            d_scores = domain_history[0].get("topic_scores", {})
+            d_rows = [
+                {
+                    "Interview Area": area,
+                    "Self Rating (%)": val,
+                    "Status": "🟢 Strong" if val >= 80 else ("🟡 Moderate" if val >= 50 else "🔴 Weak"),
+                }
+                for area, val in d_scores.items()
+            ]
+            st.dataframe(pd.DataFrame(d_rows).sort_values(by="Self Rating (%)", ascending=False), use_container_width=True, hide_index=True)
+        return
+
+    st.write("Detailed diagnostic breakdown of your Technical & IT competencies, performance rankings, and learning priorities.")
+    # Fetch recent technical assessments ordered by date desc
+    if eval_mode and eval_store:
+        history = eval_store.get("assessments", [])
+    else:
+        history = list(assessments_col.find({"student_id": student_id, "assessment_type": {"$ne": "domain"}}).sort("created_at", -1).limit(5))
 
     if not history:
         st.info("ℹ️ No assessments found for this student. Please complete a Skill Assessment first.")
@@ -119,4 +206,27 @@ def render_topic_analysis_page():
 
     for r in recs:
         st.markdown(r)
+
+    # ----------------- REAL MONGODB QUESTION PRACTICE PERFORMANCE -----------------
+    from database.question_service import get_student_practice_analytics
+    p_analytics = (
+        eval_store.get("practice_analytics", {})
+        if eval_mode and eval_store
+        else get_student_practice_analytics(student_id)
+    )
+    if p_analytics.get("total_sessions", 0) > 0:
+        st.divider()
+        st.subheader("🎯 Real MongoDB Question Practice Performance")
+        st.caption("Cross-referencing your hands-on practice session results with your skill assessment:")
+
+        cp1, cp2, cp3 = st.columns(3)
+        cp1.metric("Practice Sessions Completed", p_analytics["total_sessions"])
+        cp2.metric("Questions Attempted", p_analytics["total_questions"])
+        cp3.metric("Practice Accuracy", f"{p_analytics['overall_accuracy']}%")
+
+        if p_analytics.get("weak_practice_topics"):
+            st.error(f"⚠️ **Topics Flagged as Weak in Practice Tests (<50%):** {', '.join(p_analytics['weak_practice_topics'])}")
+        if p_analytics.get("strong_practice_topics"):
+            st.success(f"🟢 **Topics Demonstrated as Strong in Practice (>=75%):** {', '.join(p_analytics['strong_practice_topics'])}")
+
 
