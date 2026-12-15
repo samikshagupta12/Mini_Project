@@ -61,23 +61,15 @@ if is_db_connected:
 # 3. Model Initialization (Automatically trains if artifacts are missing)
 model_ready, model_meta, model_msg = ensure_model_initialized()
 
-# 4. Remember Me: Auto-Restore Active Session Across Browser Refreshes and App Restarts
-# Security: Never read or write persistent session tokens in URL query parameters.
-if not get_current_student() and not is_admin_logged_in() and not is_evaluator_mode():
-    token_to_check = get_persisted_session_token()
-
-    if token_to_check:
-        restored_student = validate_user_session(token_to_check)
-        if restored_student:
-            set_current_student(restored_student)
-            set_active_session_token(token_to_check)
-            try:
-                from modules.computation_engine import compute_entire_program
-                compute_entire_program(restored_student.get("_id"))
-            except Exception:
-                pass
-            if st.session_state.current_page == "Login / Register":
-                st.session_state.current_page = "Home"
+# 4. Per-Session Verification & Concurrent User Isolation
+# Security: Never auto-log an unauthenticated browser session into another user's server-side cache
+# or read/write session tokens in URL query parameters.
+if get_current_student() and not is_admin_logged_in() and not is_evaluator_mode():
+    active_tok = get_active_session_token()
+    if active_tok:
+        verified_student = validate_user_session(active_tok)
+        if not verified_student:
+            clear_current_student()
 
 # ----------------- SIDEBAR HEADER & PORTAL STATUS -----------------
 st.sidebar.title("🎓 AI INTERVIEW PREPARATION SYSTEM")
@@ -341,6 +333,74 @@ STUDENT_ONLY_PAGES = (
     "Student Profile",
 )
 
+HOME_PAGE_NAMES = (
+    "Home",
+    "Home Dashboard",
+    "Home Dashboard (Preview)",
+    "Home (Preview)",
+)
+
+
+def _navigate_home_safely():
+    """Navigates to the Home Dashboard while preserving login, active career field, and saved progress."""
+    st.session_state.show_back_home_test_guard = False
+    st.session_state.show_field_selector = False
+    st.session_state.current_page = "Home"
+    st.rerun()
+
+
+@st.dialog("Active Test in Progress")
+def _confirm_back_home_during_active_test(test_label: str):
+    """Confirms safe navigation to Home without submitting or discarding an active test."""
+    st.info(
+        f"You have an unsubmitted **{test_label}** in progress. Returning to Home will **not** submit or "
+        "discard your selected answers—your attempt remains safely paused so you can resume anytime."
+    )
+    c1, c2 = st.columns(2)
+    with c1:
+        if st.button("Continue Test", key="btn_back_home_continue_test", type="primary", use_container_width=True):
+            st.session_state.show_back_home_test_guard = False
+            st.rerun(scope="app")
+    with c2:
+        if st.button("Go to Home (Keep Active)", key="btn_back_home_keep_active", use_container_width=True):
+            _navigate_home_safely()
+
+
+def _render_back_to_home_header(current_target_page: str):
+    """Renders a consistent top-left Back to Home button above the page heading on all student inner pages."""
+    if not current_student or admin_active or current_target_page not in STUDENT_ONLY_PAGES:
+        return
+    if current_target_page in HOME_PAGE_NAMES:
+        return
+
+    on_active_mock = (
+        current_target_page in ("Practice Questions", "Interview Question Generator")
+        and st.session_state.get("active_practice_test") is not None
+        and not st.session_state.get("practice_test_submitted", False)
+    )
+    on_active_pyq = (
+        current_target_page in ("Previous Year Questions", "Previous Year Questions (PYQs)")
+        and bool(st.session_state.get("pyq_active_list"))
+        and not st.session_state.get("pyq_submitted", False)
+    )
+
+    col_btn, _ = st.columns([2, 8])
+    with col_btn:
+        if st.button("← Back to Home", key=f"btn_back_home_{current_target_page}", use_container_width=True):
+            if on_active_mock or on_active_pyq:
+                st.session_state.show_back_home_test_guard = True
+            else:
+                _navigate_home_safely()
+
+    if st.session_state.get("show_back_home_test_guard"):
+        if on_active_mock:
+            _confirm_back_home_during_active_test("Online Mock Test")
+        elif on_active_pyq:
+            _confirm_back_home_during_active_test("Previous Year Questions (PYQ) Session")
+        else:
+            st.session_state.show_back_home_test_guard = False
+
+
 if is_evaluator_mode() and target_page in STUDENT_ONLY_PAGES and current_student:
     with st.container(border=True):
         eb1, eb2, eb3 = st.columns([5, 2, 2])
@@ -358,6 +418,8 @@ if is_evaluator_mode() and target_page in STUDENT_ONLY_PAGES and current_student
             if st.button("🚪 Exit Evaluation", key="top_eval_exit", use_container_width=True):
                 clear_evaluator_session()
                 st.rerun()
+
+_render_back_to_home_header(target_page)
 
 if target_page == "Evaluator Profile Selection":
     from modules.login import render_evaluator_selection_page

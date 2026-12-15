@@ -208,23 +208,33 @@ def validate_user_session(session_token: Optional[str]) -> Optional[Dict[str, An
 
 def invalidate_user_session(session_token: Optional[str] = None, student_id: Any = None) -> bool:
     """
-    Invalidates active sessions upon logout.
-    Removes local active session cache.
+    Invalidates active session upon logout without disrupting separate concurrent sessions
+    when a specific session_token is provided.
+    Removes matching local active session cache.
     """
     sessions_col = get_sessions_collection()
     if sessions_col is not None:
         if session_token:
             sessions_col.update_many({"session_token": session_token}, {"$set": {"is_active": False}})
-        if student_id:
+        elif student_id:
             sid = to_object_id(student_id) or student_id
             sessions_col.update_many({"student_id": sid}, {"$set": {"is_active": False}})
 
-    # Remove active session file
+    # Remove active session file only if it matches the logged-out token (or no specific token was provided)
     if os.path.exists(ACTIVE_SESSION_FILE):
         try:
-            os.remove(ACTIVE_SESSION_FILE)
+            should_remove = True
+            if session_token:
+                with open(ACTIVE_SESSION_FILE, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                should_remove = (data.get("session_token") == session_token)
+            if should_remove:
+                os.remove(ACTIVE_SESSION_FILE)
         except Exception:
-            pass
+            try:
+                os.remove(ACTIVE_SESSION_FILE)
+            except Exception:
+                pass
 
     return True
 

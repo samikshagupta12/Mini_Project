@@ -712,45 +712,24 @@ def save_verified_pyq_manual(doc_input: Dict[str, Any]) -> Tuple[bool, str]:
 # Retrieval, Filtering, Bookmarks & Grading
 # ---------------------------------------------------------------------------
 
-def get_pyq_filter_options(field_category: Optional[str] = None) -> Dict[str, List[Any]]:
-    """Return distinct available PYQ filter values from Real MongoDB."""
-    col = get_pyq_questions_collection()
-    if col is None:
-        return {"exams": [], "years": [], "papers": [], "subjects": [], "formats": []}
-    base_q: Dict[str, Any] = {"is_active": True}
-    if field_category and field_category != "All":
-        base_q["field_category"] = field_category
-    try:
-        return {
-            "exams": sorted(x for x in col.distinct("exam_name", base_q) if x),
-            "years": sorted((x for x in col.distinct("exam_year", base_q) if x), reverse=True),
-            "papers": sorted(x for x in col.distinct("paper_name", base_q) if x),
-            "subjects": sorted(x for x in col.distinct("subject", base_q) if x),
-            "formats": sorted(x for x in col.distinct("question_format", base_q) if x),
-        }
-    except PyMongoError:
-        return {"exams": [], "years": [], "papers": [], "subjects": [], "formats": []}
-
-
-def query_pyqs(
-    *,
+def _build_pyq_scope_query(
     field_category: Optional[str] = None,
+    specific_field: Optional[str] = None,
     exam_name: Optional[str] = None,
     exam_year: Optional[int] = None,
     paper_name: Optional[str] = None,
     subject: Optional[str] = None,
     question_format: Optional[str] = None,
     only_verified: bool = False,
-    limit: int = 20,
-    shuffle: bool = False,
-) -> List[Dict[str, Any]]:
-    """Query matching Original PYQs directly from Real MongoDB."""
-    col = get_pyq_questions_collection()
-    if col is None:
-        return []
+) -> Dict[str, Any]:
+    """Constructs a strict domain-isolated MongoDB query for `pyq_questions`."""
     q: Dict[str, Any] = {"is_active": True}
     if field_category and field_category != "All":
         q["field_category"] = field_category
+    if specific_field and specific_field != "All Fields":
+        from database.taxonomy import expand_field_aliases
+        aliases = expand_field_aliases(specific_field)
+        q["specific_field"] = {"$in": aliases} if len(aliases) > 1 else aliases[0]
     if exam_name and exam_name != "All":
         q["exam_name"] = exam_name
     if exam_year:
@@ -763,6 +742,66 @@ def query_pyqs(
         q["question_format"] = question_format
     if only_verified:
         q["verification_status"] = "Verified"
+    return q
+
+
+def get_pyq_filter_options(
+    field_category: Optional[str] = None,
+    specific_field: Optional[str] = None,
+    exam_name: Optional[str] = None,
+) -> Dict[str, List[Any]]:
+    """Return distinct available PYQ filter values scoped strictly to the user's career domain & exam."""
+    col = get_pyq_questions_collection()
+    if col is None:
+        return {"exams": [], "years": [], "papers": [], "subjects": [], "formats": []}
+    exam_scope_q = _build_pyq_scope_query(
+        field_category=field_category,
+        specific_field=specific_field,
+    )
+    detail_scope_q = _build_pyq_scope_query(
+        field_category=field_category,
+        specific_field=specific_field,
+        exam_name=exam_name,
+    )
+    try:
+        return {
+            "exams": sorted(x for x in col.distinct("exam_name", exam_scope_q) if x),
+            "years": sorted((x for x in col.distinct("exam_year", detail_scope_q) if x), reverse=True),
+            "papers": sorted(x for x in col.distinct("paper_name", detail_scope_q) if x),
+            "subjects": sorted(x for x in col.distinct("subject", detail_scope_q) if x),
+            "formats": sorted(x for x in col.distinct("question_format", detail_scope_q) if x),
+        }
+    except PyMongoError:
+        return {"exams": [], "years": [], "papers": [], "subjects": [], "formats": []}
+
+
+def query_pyqs(
+    *,
+    field_category: Optional[str] = None,
+    specific_field: Optional[str] = None,
+    exam_name: Optional[str] = None,
+    exam_year: Optional[int] = None,
+    paper_name: Optional[str] = None,
+    subject: Optional[str] = None,
+    question_format: Optional[str] = None,
+    only_verified: bool = False,
+    limit: int = 20,
+    shuffle: bool = False,
+) -> List[Dict[str, Any]]:
+    """Query matching Original PYQs directly from Real MongoDB with strict career-domain filtering."""
+    col = get_pyq_questions_collection()
+    if col is None:
+        return []
+    q = _build_pyq_scope_query(
+        field_category=field_category,
+        specific_field=specific_field,
+        exam_name=exam_name,
+        exam_year=exam_year,
+        paper_name=paper_name,
+        subject=subject,
+        question_format=question_format,
+        only_verified=only_verified,
+    )
 
     try:
         if shuffle:

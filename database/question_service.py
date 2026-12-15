@@ -174,6 +174,7 @@ def build_filter_query(
             {"tags": {"$in": [sq.lower()]}},
             {"topic": rgx},
             {"subject": rgx},
+            {"specific_field": rgx},
             {"question_id": rgx},
         ]
         if "$or" in query:

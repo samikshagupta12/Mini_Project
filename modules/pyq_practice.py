@@ -23,23 +23,16 @@ from services.pyq_service import (
     query_pyqs,
     toggle_pyq_bookmark,
 )
-from utils.session_manager import get_current_student, is_evaluator_mode
+from utils.session_manager import (
+    get_active_career_field,
+    get_current_student,
+    is_evaluator_mode,
+    reset_pyq_session_state,
+)
 
 
-def _reset_pyq_session_state() -> None:
-    for k in (
-        "pyq_active_list",
-        "pyq_user_answers",
-        "pyq_current_idx",
-        "pyq_submitted",
-        "pyq_result",
-        "pyq_confirm_submit",
-        "pyq_timer_mode",
-        "pyq_start_time",
-        "pyq_end_time",
-        "pyq_duration_sec",
-    ):
-        st.session_state.pop(k, None)
+def _reset_pyq_session_state(reset_filters: bool = False) -> None:
+    reset_pyq_session_state(reset_filters=reset_filters)
 
 
 def render_pyq_practice_page() -> None:
@@ -49,9 +42,42 @@ def render_pyq_practice_page() -> None:
         "official examination answer keys where available."
     )
 
-    student = get_current_student() or {}
+    student = get_current_student()
+    if not student:
+        _reset_pyq_session_state(reset_filters=True)
+        st.session_state.pop("pyq_scope_owner", None)
+        st.warning("⚠️ Please sign in to practice Previous Year Questions.")
+        return
+
+    active_cat, active_field = get_active_career_field()
+    if not active_cat or not active_field:
+        _reset_pyq_session_state(reset_filters=True)
+        st.session_state.pop("pyq_scope_owner", None)
+        st.info("📌 Please select your target career field on the Home screen before accessing field-specific PYQs.")
+        if st.button("🧭 Choose Interview Field", type="primary"):
+            st.session_state.show_field_selector = True
+            st.session_state.current_page = "Home"
+            st.rerun()
+        return
+
     eval_mode = is_evaluator_mode()
     student_id = str(student.get("_id") or "evaluator")
+    current_scope = (student_id, active_cat, active_field)
+
+    # Strict cross-user & cross-field isolation guard
+    if st.session_state.get("pyq_scope_owner") != current_scope:
+        _reset_pyq_session_state(reset_filters=True)
+        st.session_state["pyq_scope_owner"] = current_scope
+
+    hdr_l, hdr_r = st.columns([4, 1])
+    with hdr_l:
+        st.markdown(f"**Active Career Field:** `{active_field}` &nbsp;|&nbsp; **Category:** `{active_cat}`")
+    with hdr_r:
+        if st.button("🔄 Change Field", key="pyq_change_field_btn", use_container_width=True):
+            _reset_pyq_session_state(reset_filters=True)
+            st.session_state.show_field_selector = True
+            st.session_state.current_page = "Home"
+            st.rerun()
 
     # =========================================================================
     # ACTIVE PYQ TEST / PRACTICE SESSION
@@ -290,25 +316,58 @@ def render_pyq_practice_page() -> None:
         return
 
     # =========================================================================
-    # PYQ CONFIGURATION SCREEN
+    # PYQ CONFIGURATION SCREEN (STRICTLY SCOPED TO ACTIVE CAREER CATEGORY / FIELD)
     # =========================================================================
-    opts = get_pyq_filter_options()
-    if not opts.get("exams"):
+    scope_specific_field = active_field if active_cat == "Engineering" else None
+    exam_opts = get_pyq_filter_options(
+        field_category=active_cat,
+        specific_field=scope_specific_field,
+    )
+    if not exam_opts.get("exams"):
         st.info(
-            "No Original PYQs have been imported yet into the Question Bank. "
-            "Administrators can import official papers from the **PYQ Papers & Imports** console."
+            f"No Original Previous Year Questions are currently available for **{active_field}** ({active_cat}) in the Question Bank. "
+            "Questions from unrelated domains are intentionally hidden to keep your preparation strictly aligned with your chosen field.\n\n"
+            "You can still practice curated domain questions for your selected field in **Practice Questions**."
         )
+        if st.button(f"🎯 Practice {active_field} Questions", key="pyq_empty_go_practice", type="primary"):
+            st.session_state.current_page = "Practice Questions"
+            st.rerun()
         return
 
+    valid_exams = ["All"] + exam_opts["exams"]
+    if st.session_state.get("pyq_f_exam") not in valid_exams:
+        st.session_state["pyq_f_exam"] = "All"
+
     with st.container(border=True):
-        st.subheader("🎯 Filter Authentic Previous Year Questions")
+        st.subheader(f"🎯 Filter {active_field} Previous Year Questions")
         c1, c2 = st.columns(2)
         with c1:
-            sel_exam = st.selectbox("Examination", ["All"] + opts["exams"], key="pyq_f_exam")
-            sel_subj = st.selectbox("Subject", ["All"] + opts["subjects"], key="pyq_f_subj")
+            sel_exam = st.selectbox("Examination", valid_exams, key="pyq_f_exam")
+            if st.session_state.get("pyq_last_exam") != sel_exam:
+                st.session_state["pyq_f_year"] = "All"
+                st.session_state["pyq_f_subj"] = "All"
+                st.session_state["pyq_f_fmt"] = "All"
+                st.session_state["pyq_last_exam"] = sel_exam
+
+            opts = get_pyq_filter_options(
+                field_category=active_cat,
+                specific_field=scope_specific_field,
+                exam_name=sel_exam,
+            )
+            valid_subjs = ["All"] + opts["subjects"]
+            if st.session_state.get("pyq_f_subj") not in valid_subjs:
+                st.session_state["pyq_f_subj"] = "All"
+            sel_subj = st.selectbox("Subject", valid_subjs, key="pyq_f_subj")
         with c2:
-            sel_year_lbl = st.selectbox("Year", ["All"] + [str(y) for y in opts["years"]], key="pyq_f_year")
-            sel_fmt = st.selectbox("Question Format", ["All"] + opts["formats"], key="pyq_f_fmt")
+            valid_years = ["All"] + [str(y) for y in opts["years"]]
+            if st.session_state.get("pyq_f_year") not in valid_years:
+                st.session_state["pyq_f_year"] = "All"
+            sel_year_lbl = st.selectbox("Year", valid_years, key="pyq_f_year")
+
+            valid_fmts = ["All"] + opts["formats"]
+            if st.session_state.get("pyq_f_fmt") not in valid_fmts:
+                st.session_state["pyq_f_fmt"] = "All"
+            sel_fmt = st.selectbox("Question Format", valid_fmts, key="pyq_f_fmt")
 
         with st.expander("⚙️ Session Options (Question Count, Timer & Bookmarks)", expanded=False):
             o1, o2 = st.columns(2)
@@ -326,6 +385,8 @@ def render_pyq_practice_page() -> None:
 
         parsed_year = int(sel_year_lbl) if sel_year_lbl != "All" else None
         preview_list = query_pyqs(
+            field_category=active_cat,
+            specific_field=scope_specific_field,
             exam_name=sel_exam,
             exam_year=parsed_year,
             subject=sel_subj,
@@ -337,11 +398,12 @@ def render_pyq_practice_page() -> None:
             bm_ids = set(get_student_pyq_bookmarks(student_id))
             preview_list = [q for q in preview_list if str(q.get("question_id")) in bm_ids][: int(q_count)]
 
-        st.info(f"📚 **Available Matching Original PYQs:** `{len(preview_list)}` ready")
+        st.info(f"📚 **Available Matching Original PYQs ({active_field}):** `{len(preview_list)}` ready")
 
         if st.button("🚀 Start PYQ Session", type="primary", use_container_width=True, disabled=(len(preview_list) == 0)):
             now = datetime.now(timezone.utc)
             dur_secs = max(300, len(preview_list) * 120)
+            st.session_state["pyq_scope_owner"] = current_scope
             st.session_state["pyq_active_list"] = preview_list
             st.session_state["pyq_user_answers"] = {}
             st.session_state["pyq_current_idx"] = 0
