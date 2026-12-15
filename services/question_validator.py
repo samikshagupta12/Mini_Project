@@ -17,6 +17,7 @@ from database.taxonomy import (
     get_question_types_for_category,
     normalize_difficulty,
     normalize_question_type,
+    normalize_subject_name,
 )
 from database.question_repository import compute_question_fingerprint, normalize_question_text
 from services.question_classifier import classify_question
@@ -215,7 +216,7 @@ def validate_online_question(
     if not ok_domain:
         return False, None, domain_err
 
-    resolved_subject = _strip_html_and_whitespace(raw_q.get("subject") or target_subject or "Core Concepts")
+    resolved_subject = normalize_subject_name(_strip_html_and_whitespace(raw_q.get("subject") or target_subject or "Core Concepts"))
     resolved_topic = _strip_html_and_whitespace(raw_q.get("topic") or target_topic or resolved_subject)
     if not resolved_subject or not resolved_topic:
         return False, None, "Subject or topic could not be assigned."

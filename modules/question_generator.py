@@ -32,6 +32,7 @@ from database.question_service import (
 )
 from services.question_retrieval_service import resolve_query_scope
 from services.mock_test_engine import (
+    abandon_mock_test_attempt,
     compute_timer_status,
     finalize_and_grade_mock_test,
     format_countdown,
@@ -84,6 +85,48 @@ def _submit_mock_test_once(submission_mode: str, current_student: dict):
     st.session_state.practice_test_results = result_summary
     st.session_state.show_submit_confirm = False
     _clear_mock_attempt_query_param()
+
+
+def _abandon_active_test_cleanly(test_data: dict, current_student: dict):
+    """Stops timer, discards incomplete attempt in MongoDB, and clears temporary test session state."""
+    attempt_id = (test_data or {}).get("attempt_id", "")
+    if isinstance(test_data, dict):
+        test_data["is_abandoned"] = True
+    abandon_mock_test_attempt(
+        attempt_id,
+        student_id=(current_student or {}).get("_id"),
+        is_evaluator=is_evaluator_mode(),
+    )
+    if attempt_id:
+        prefix_opt = f"tb_opt_{attempt_id}_"
+        prefix_txt = f"tb_txt_{attempt_id}_"
+        for k in [k for k in list(st.session_state.keys()) if k.startswith(prefix_opt) or k.startswith(prefix_txt)]:
+            del st.session_state[k]
+
+    st.session_state.active_practice_test = None
+    st.session_state.practice_user_answers = {}
+    st.session_state.practice_test_submitted = False
+    st.session_state.practice_test_results = None
+    st.session_state.current_question_idx = 0
+    st.session_state.practice_start_time = None
+    st.session_state.show_submit_confirm = False
+    st.session_state.show_exit_confirm = False
+    _clear_mock_attempt_query_param()
+
+
+@st.dialog("Are you sure you want to exit without saving?")
+def _confirm_exit_dialog(current_student: dict, test_data: dict):
+    """Confirmation dialog before discarding an active mock test attempt."""
+    st.warning("Your current test progress and selected answers will be discarded. This action cannot be undone.")
+    c_cancel, c_exit = st.columns(2)
+    with c_cancel:
+        if st.button("Cancel", key="btn_cancel_exit_dialog", use_container_width=True):
+            st.session_state.show_exit_confirm = False
+            st.rerun(scope="app")
+    with c_exit:
+        if st.button("Exit Test", key="btn_confirm_exit_dialog", type="primary", use_container_width=True):
+            _abandon_active_test_cleanly(test_data, current_student)
+            st.rerun(scope="app")
 
 
 @st.dialog("Confirm Test Submission")
@@ -179,6 +222,7 @@ def render_question_generator_page():
         ("practice_start_time", None),
         ("current_question_idx", 0),
         ("show_submit_confirm", False),
+        ("show_exit_confirm", False),
     ]:
         if k not in st.session_state:
             st.session_state[k] = default
@@ -254,6 +298,7 @@ def render_question_generator_page():
                 format_mode = st.radio(
                     "Question Format *",
                     ["Objective (MCQ)", "Subjective (Descriptive)", "All Formats"],
+                    index=2,
                     horizontal=True,
                     help="Objective questions have 4 options (A-D); Subjective questions remain descriptive.",
                 )
@@ -266,13 +311,14 @@ def render_question_generator_page():
                     sel_types = st.multiselect(
                         "Descriptive Question Type(s) *",
                         subjective_pool,
-                        default=subjective_pool[:3] if len(subjective_pool) >= 3 else subjective_pool,
+                        default=subjective_pool,
                     )
                 else:
+                    all_types_pool = list(dict.fromkeys(["Subjective"] + relevant_qtypes))
                     sel_types = st.multiselect(
                         "Select Question Type(s) *",
-                        ["Subjective"] + relevant_qtypes,
-                        default=relevant_qtypes[:3] if len(relevant_qtypes) >= 3 else relevant_qtypes,
+                        all_types_pool,
+                        default=all_types_pool,
                         help=f"Question formats relevant to {active_cat}.",
                     )
 
@@ -419,6 +465,9 @@ def render_question_generator_page():
                 with top_right:
                     @st.fragment(run_every=1)
                     def _live_countdown_timer():
+                        live_test = st.session_state.get("active_practice_test")
+                        if not live_test or live_test.get("is_abandoned"):
+                            return
                         t_now = compute_timer_status(
                             test_data["start_time"],
                             test_data["end_time"],
@@ -556,6 +605,7 @@ def render_question_generator_page():
                             st.rerun()
                     with nb4:
                         if st.button("📤 Submit Test", key="btn_submit_bottom", type="primary", use_container_width=True):
+                            st.session_state.show_exit_confirm = False
                             st.session_state.show_submit_confirm = True
 
                 with col_nav:
@@ -592,18 +642,16 @@ def render_question_generator_page():
 
                         st.write("")
                         if st.button("📤 Submit Test", key="btn_submit_palette", type="primary", use_container_width=True):
+                            st.session_state.show_exit_confirm = False
                             st.session_state.show_submit_confirm = True
 
                         if st.button("❌ Exit Without Saving", key="btn_exit_test", use_container_width=True):
-                            st.session_state.active_practice_test = None
-                            st.session_state.practice_user_answers = {}
-                            st.session_state.practice_test_submitted = False
-                            st.session_state.practice_test_results = None
                             st.session_state.show_submit_confirm = False
-                            _clear_mock_attempt_query_param()
-                            st.rerun()
+                            st.session_state.show_exit_confirm = True
 
-                if st.session_state.get("show_submit_confirm", False):
+                if st.session_state.get("show_exit_confirm", False):
+                    _confirm_exit_dialog(current_student, test_data)
+                elif st.session_state.get("show_submit_confirm", False):
                     _confirm_submit_dialog(current_student, test_data, user_answers)
 
             # ----------------- POST-SUBMISSION RESULT DASHBOARD & COMPLETE REVIEW -----------------

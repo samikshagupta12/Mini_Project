@@ -264,6 +264,33 @@ def get_active_unsubmitted_attempt(
         return None
 
 
+def abandon_mock_test_attempt(
+    attempt_id: str,
+    student_id: Any = None,
+    is_evaluator: bool = False,
+) -> bool:
+    """
+    Discards an incomplete unsubmitted mock test attempt cleanly so it cannot be
+    restored, autosaved, or submitted later. Never modifies completed records,
+    practice_sessions, assessments, student profiles, or question_bank documents.
+    """
+    if is_evaluator:
+        return True
+    col = get_mock_tests_collection()
+    if col is None:
+        return False
+    try:
+        if attempt_id:
+            col.delete_one({"attempt_id": attempt_id, "is_submitted": False})
+        if student_id is not None:
+            s_oid = to_object_id(student_id) or student_id
+            col.delete_many({"student_id": s_oid, "is_submitted": False})
+        return True
+    except PyMongoError as e:
+        logger.warning(f"Failed discarding unsubmitted attempt '{attempt_id}': {e}")
+        return False
+
+
 def _lookup_answer_keys_for_grading(
     question_ids: List[str],
     eval_full_questions: Optional[Dict[str, Dict[str, Any]]] = None,
@@ -309,6 +336,9 @@ def finalize_and_grade_mock_test(
     - Guarantees idempotency if manual submit and auto-timeout trigger nearly simultaneously.
     - Reveals answers & explanations ONLY after submission completes.
     """
+    if attempt_doc.get("is_abandoned"):
+        return {}
+
     attempt_id = attempt_doc["attempt_id"]
     now = _to_utc(now_override) if now_override is not None else datetime.now(timezone.utc)
     col = get_mock_tests_collection() if not is_evaluator else None

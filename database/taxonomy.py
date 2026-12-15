@@ -1439,8 +1439,20 @@ def get_subtopics_for_topic(subject: str, topic: str) -> List[str]:
 
 
 SUBJECT_ALIASES = {
-    "Operating System": ["Operating System", "Operating Systems"],
-    "Operating Systems": ["Operating System", "Operating Systems"],
+    "Computer Networks": ["Computer Networks", "Computer Networking", "Networking", "CN"],
+    "Computer Networking": ["Computer Networks", "Computer Networking", "Networking", "CN"],
+    "Networking": ["Computer Networks", "Computer Networking", "Networking", "CN"],
+    "CN": ["Computer Networks", "Computer Networking", "Networking", "CN"],
+    "SQL": ["SQL", "Structured Query Language", "Database Queries"],
+    "Structured Query Language": ["SQL", "Structured Query Language", "Database Queries"],
+    "Database Queries": ["SQL", "Structured Query Language", "Database Queries"],
+    "Software Engineering": ["Software Engineering", "Software Development", "SDLC", "Software Design"],
+    "Software Development": ["Software Engineering", "Software Development", "SDLC", "Software Design"],
+    "SDLC": ["Software Engineering", "Software Development", "SDLC", "Software Design"],
+    "Software Design": ["Software Engineering", "Software Development", "SDLC", "Software Design"],
+    "Operating System": ["Operating System", "Operating Systems", "OS"],
+    "Operating Systems": ["Operating System", "Operating Systems", "OS"],
+    "OS": ["Operating System", "Operating Systems", "OS"],
     "Database Management System": ["Database Management System", "Database Management", "DBMS"],
     "Database Management": ["Database Management System", "Database Management", "DBMS"],
     "DBMS": ["Database Management System", "Database Management", "DBMS"],
@@ -1452,18 +1464,54 @@ SUBJECT_ALIASES = {
     "JavaScript": ["JavaScript", "Web Development"],
 }
 
+CANONICAL_SUBJECT_LOOKUP = {
+    "computer networks": "Computer Networks",
+    "computer networking": "Computer Networks",
+    "networking": "Computer Networks",
+    "cn": "Computer Networks",
+    "sql": "SQL",
+    "structured query language": "SQL",
+    "database queries": "SQL",
+    "software engineering": "Software Engineering",
+    "software development": "Software Engineering",
+    "sdlc": "Software Engineering",
+    "software design": "Software Engineering",
+    "operating system": "Operating System",
+    "operating systems": "Operating System",
+    "os": "Operating System",
+    "database management system": "Database Management System",
+    "database management": "Database Management System",
+    "dbms": "Database Management System",
+    "data structures and algorithms": "Data Structures and Algorithms",
+    "dsa": "Data Structures and Algorithms",
+}
+
+
+def normalize_subject_name(raw_subject: Optional[str]) -> str:
+    """Map equivalent subject aliases to their canonical subject without merging distinct subjects."""
+    s_clean = str(raw_subject or "").strip()
+    if not s_clean:
+        return "General"
+    return CANONICAL_SUBJECT_LOOKUP.get(s_clean.lower(), s_clean)
+
 SHARED_TECH_SUBJECTS = {
     "HTML",
     "CSS",
     "JavaScript",
     "Web Development",
     "Computer Networks",
+    "Computer Networking",
+    "Networking",
+    "CN",
     "SQL",
+    "Structured Query Language",
+    "Database Queries",
     "Database Management System",
     "Database Management",
     "DBMS",
     "Operating System",
     "Operating Systems",
+    "OS",
     "Data Structures and Algorithms",
     "DSA",
     "Python",
@@ -1472,6 +1520,9 @@ SHARED_TECH_SUBJECTS = {
     "C++",
     "Object-Oriented Programming",
     "Software Engineering",
+    "Software Development",
+    "SDLC",
+    "Software Design",
     "Artificial Intelligence",
     "Machine Learning",
     "Data Science",

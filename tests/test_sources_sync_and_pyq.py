@@ -245,3 +245,69 @@ def test_shared_technical_subject_scope_and_domain_isolation():
     qcat_u, qfld_u, cnt_u = resolve_query_scope("Government and Civil Services", "UPSC Civil Services", ["HTML"], None, None, None)
     assert cnt_u == 0
     assert qfld_u == "UPSC Civil Services"
+
+
+def test_canonical_subject_mapping_preserves_distinct_subjects():
+    from database.taxonomy import expand_subject_aliases, normalize_subject_name
+
+    assert normalize_subject_name("Computer Networking") == "Computer Networks"
+    assert normalize_subject_name("Networking") == "Computer Networks"
+    assert normalize_subject_name("CN") == "Computer Networks"
+    assert normalize_subject_name("Structured Query Language") == "SQL"
+    assert normalize_subject_name("Database Queries") == "SQL"
+    assert normalize_subject_name("Software Development") == "Software Engineering"
+    assert normalize_subject_name("SDLC") == "Software Engineering"
+    assert normalize_subject_name("Software Design") == "Software Engineering"
+
+    # Distinct subjects remain distinct
+    assert normalize_subject_name("HTML") == "HTML"
+    assert normalize_subject_name("CSS") == "CSS"
+    assert normalize_subject_name("Python") == "Python"
+    assert "SQL" not in expand_subject_aliases("Computer Networks")
+    assert "Computer Networks" not in expand_subject_aliases("Software Engineering")
+
+
+@pytest.mark.integration
+def test_home_dashboard_and_subject_filters_no_zero_bugs():
+    ok, _, _ = check_connection()
+    if not ok:
+        pytest.skip("Real MongoDB not running")
+
+    from streamlit.testing.v1 import AppTest
+    from database.question_service import retrieve_questions
+    from services.question_retrieval_service import resolve_query_scope
+
+    # 1. Verify Home Dashboard shows non-zero real MongoDB counts for Web Developer
+    import os
+    app_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "app.py"))
+    at = AppTest.from_file(app_path, default_timeout=20)
+    at.session_state["current_student"] = {
+        "_id": "test_web_dev_001",
+        "name": "Test Web Student",
+        "email": "webtest@example.com",
+        "selected_category": "Technical and IT",
+        "selected_field": "Web Developer",
+        "target_role": "Web Developer",
+    }
+    at.session_state["active_career_category"] = "Technical and IT"
+    at.session_state["active_career_field"] = "Web Developer"
+    at.session_state["current_page"] = "Home Dashboard"
+    at.run()
+    md_text = "\n".join(m.value for m in at.markdown)
+    for expected_subj in ("HTML", "CSS", "JavaScript", "Computer Networks", "SQL", "Software Engineering"):
+        assert f"**{expected_subj}**" in md_text
+        assert f"**{expected_subj}** — 0 Questions" not in md_text
+
+    # 2. Verify difficulty, Objective & Subjective retrieval and strict subject isolation
+    for subj in ("HTML", "CSS", "JavaScript", "Computer Networks", "SQL", "Software Engineering"):
+        qcat, qfld, cnt = resolve_query_scope("Technical and IT", "Web Developer", [subj], None, None, None)
+        assert cnt > 0
+        for diff in ("Beginner", "Intermediate", "Advanced"):
+            d_rows = retrieve_questions(field_category=qcat, specific_field=qfld, subjects=[subj], difficulties=diff, count=3)
+            assert len(d_rows) > 0, f"{subj} missing {diff} items"
+            assert all(r.get("subject") == subj or r.get("subject") == "Web Development" for r in d_rows)
+        if subj in ("Computer Networks", "SQL", "Software Engineering"):
+            mcqs = retrieve_questions(field_category=qcat, specific_field=qfld, subjects=[subj], question_types="Multiple Choice Questions (MCQ)", count=5)
+            subjs = retrieve_questions(field_category=qcat, specific_field=qfld, subjects=[subj], question_types=["Subjective", "Technical Interview Questions", "Conceptual Questions", "Scenario-Based Questions"], count=5)
+            assert len(mcqs) >= 5, f"{subj} should have >=5 MCQs"
+            assert len(subjs) >= 5, f"{subj} should have >=5 Subjective questions"
