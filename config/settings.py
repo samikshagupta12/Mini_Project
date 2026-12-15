@@ -17,9 +17,9 @@ load_dotenv(dotenv_path=BASE_DIR / ".env")
 MONGODB_URI = os.getenv("MONGODB_URI", "mongodb://localhost:27017")
 MONGODB_DATABASE = os.getenv("MONGODB_DATABASE", "ai_interview_system")
 
-# Administrator Credentials (Separate Administrative Role)
-ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@interviewprep.com")
-ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "admin123")
+# Administrator Credentials (Configured strictly via environment variables; fail closed when unset)
+ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "").strip()
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 
 from database.taxonomy import (
     SUBJECTS,

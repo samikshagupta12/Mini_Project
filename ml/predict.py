@@ -100,18 +100,32 @@ def predict_readiness(scores: Dict[str, float]) -> Dict[str, Any]:
             "is_synthetic": bool
         }
     """
+    if scores is None or not isinstance(scores, dict):
+        raise ValueError("scores must be a dictionary mapping topic names to numeric scores.")
+
     model, metadata = load_model()
     if model is None:
         raise RuntimeError("Decision Tree model could not be loaded or trained.")
 
     feature_cols = metadata["feature_columns"]
-    
+
+    # Validate, sanitize, and clamp numeric scores strictly into [0.0, 100.0]
+    def _clean_score(raw_val: Any) -> float:
+        if raw_val is None or isinstance(raw_val, bool):
+            return 0.0
+        try:
+            num = float(raw_val)
+            if not np.isfinite(num):
+                return 0.0
+            return min(100.0, max(0.0, num))
+        except (TypeError, ValueError):
+            logger.warning(f"Invalid topic score '{raw_val}' encountered during readiness prediction; defaulting to 0.0.")
+            return 0.0
+
     # Calculate Overall Average Score
-    topic_values = [float(scores.get(t, 0.0)) for t in TOPICS]
+    row = {t: _clean_score(scores.get(t, 0.0)) for t in TOPICS}
+    topic_values = list(row.values())
     overall_avg = round(float(np.mean(topic_values)), 1)
-    
-    # Build feature row
-    row = {t: float(scores.get(t, 0.0)) for t in TOPICS}
     row["Overall Average Score"] = overall_avg
     
     df_input = pd.DataFrame([row])[feature_cols]

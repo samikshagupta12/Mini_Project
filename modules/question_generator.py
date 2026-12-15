@@ -30,7 +30,10 @@ from database.question_service import (
     get_student_practice_analytics,
     get_student_all_fields_summary,
 )
-from services.question_retrieval_service import resolve_query_scope
+from services.question_retrieval_service import (
+    resolve_query_scope,
+    retrieve_with_online_fallback,
+)
 from services.mock_test_engine import (
     abandon_mock_test_attempt,
     compute_timer_status,
@@ -105,6 +108,7 @@ def _abandon_active_test_cleanly(test_data: dict, current_student: dict):
 
     st.session_state.active_practice_test = None
     st.session_state.practice_user_answers = {}
+    st.session_state.practice_marked_review = []
     st.session_state.practice_test_submitted = False
     st.session_state.practice_test_results = None
     st.session_state.current_question_idx = 0
@@ -117,7 +121,10 @@ def _abandon_active_test_cleanly(test_data: dict, current_student: dict):
 @st.dialog("Are you sure you want to exit without saving?")
 def _confirm_exit_dialog(current_student: dict, test_data: dict):
     """Confirmation dialog before discarding an active mock test attempt."""
-    st.warning("Your current test progress and selected answers will be discarded. This action cannot be undone.")
+    st.warning(
+        "Your current test progress and selected answers will be permanently discarded. "
+        "This incomplete attempt will NOT be submitted or saved to your test history. This action cannot be undone."
+    )
     c_cancel, c_exit = st.columns(2)
     with c_cancel:
         if st.button("Cancel", key="btn_cancel_exit_dialog", use_container_width=True):
@@ -187,16 +194,16 @@ def render_question_generator_page():
 
     questions_col = get_questions_collection()
     if questions_col is None:
-        st.error("Real MongoDB connection is currently offline. Please ensure MongoDB is running.")
+        st.error("Question Bank database is temporarily unavailable. Please try again later.")
         return
 
     active_cat, active_field = get_active_career_field()
 
     if not active_cat or not active_field:
-        st.info("📌 Please select the interview field you are preparing for on the Home Dashboard first.")
+        st.info("📌 Please select the interview field you are preparing for on the Home screen first.")
         if st.button("🧭 Choose Interview Preparation Field", type="primary"):
             st.session_state.show_field_selector = True
-            st.session_state.current_page = "Home Dashboard"
+            st.session_state.current_page = "Home"
             st.rerun()
         return
 
@@ -205,18 +212,19 @@ def render_question_generator_page():
     with h1:
         st.markdown(
             f"Preparing for: **{active_field}** &nbsp;|&nbsp; Category: **{active_cat}** &nbsp;|&nbsp; "
-            "Questions retrieved dynamically from **Real MongoDB**."
+            "Questions served dynamically from the **Question Bank**."
         )
     with h2:
         if st.button("🔄 Change Field", use_container_width=True):
             st.session_state.show_field_selector = True
-            st.session_state.current_page = "Home Dashboard"
+            st.session_state.current_page = "Home"
             st.rerun()
 
     # Initialize session states
     for k, default in [
         ("active_practice_test", None),
         ("practice_user_answers", {}),
+        ("practice_marked_review", []),
         ("practice_test_submitted", False),
         ("practice_test_results", None),
         ("practice_start_time", None),
@@ -227,7 +235,7 @@ def render_question_generator_page():
         if k not in st.session_state:
             st.session_state[k] = default
 
-    # Restore ongoing unsubmitted mock test from Real MongoDB on browser refresh (prevents timer reset)
+    # Restore ongoing unsubmitted mock test from database on browser refresh (prevents timer reset)
     if (
         st.session_state.active_practice_test is None
         and not st.session_state.practice_test_submitted
@@ -241,6 +249,7 @@ def render_question_generator_page():
         if restored:
             st.session_state.active_practice_test = restored
             st.session_state.practice_user_answers = dict(restored.get("user_answers") or {})
+            st.session_state.practice_marked_review = list(restored.get("marked_for_review") or [])
             st.session_state.current_question_idx = int(restored.get("current_index", 0))
             _set_mock_attempt_query_param(restored["attempt_id"])
 
@@ -275,19 +284,6 @@ def render_question_generator_page():
                     help=f"Interview areas tailored specifically to {active_field}."
                 )
 
-                available_topics = []
-                for s in sel_subjects:
-                    available_topics.extend(get_topics_for_field_subject(active_field, s))
-                # Preserve order without duplicates
-                available_topics = list(dict.fromkeys(available_topics))
-
-                sel_topics = st.multiselect(
-                    "Select Topic(s) (Optional — leave empty for all topics)",
-                    available_topics,
-                    default=[],
-                )
-
-            with c2:
                 sel_difficulties = st.multiselect(
                     "Select Difficulty Level(s) *",
                     DIFFICULTY_LEVELS,
@@ -295,6 +291,7 @@ def render_question_generator_page():
                     help="Select Beginner, Intermediate, Advanced, or multiple levels."
                 )
 
+            with c2:
                 format_mode = st.radio(
                     "Question Format *",
                     ["Objective (MCQ)", "Subjective (Descriptive)", "All Formats"],
@@ -302,25 +299,6 @@ def render_question_generator_page():
                     horizontal=True,
                     help="Objective questions have 4 options (A-D); Subjective questions remain descriptive.",
                 )
-                if format_mode == "Objective (MCQ)":
-                    sel_types = ["Multiple Choice Questions (MCQ)"]
-                elif format_mode == "Subjective (Descriptive)":
-                    subjective_pool = ["Subjective"] + [
-                        qt for qt in relevant_qtypes if "mcq" not in qt.lower()
-                    ]
-                    sel_types = st.multiselect(
-                        "Descriptive Question Type(s) *",
-                        subjective_pool,
-                        default=subjective_pool,
-                    )
-                else:
-                    all_types_pool = list(dict.fromkeys(["Subjective"] + relevant_qtypes))
-                    sel_types = st.multiselect(
-                        "Select Question Type(s) *",
-                        all_types_pool,
-                        default=all_types_pool,
-                        help=f"Question formats relevant to {active_cat}.",
-                    )
 
                 q_count = st.select_slider(
                     "Number of Questions",
@@ -349,7 +327,40 @@ def render_question_generator_page():
                     duration_minutes = int(dur_mode.split()[0])
                 st.caption(f"⏱️ Allotted Mock Test Time: **{duration_minutes} min**")
 
-            # Real-time count directly from Real MongoDB
+            # Keep optional topic & fine-grained type filters cleanly collapsed for beginners
+            available_topics = []
+            for s in sel_subjects:
+                available_topics.extend(get_topics_for_field_subject(active_field, s))
+            available_topics = list(dict.fromkeys(available_topics))
+
+            if format_mode == "Objective (MCQ)":
+                default_types = ["Multiple Choice Questions (MCQ)"]
+                type_pool = ["Multiple Choice Questions (MCQ)"]
+            elif format_mode == "Subjective (Descriptive)":
+                type_pool = ["Subjective"] + [qt for qt in relevant_qtypes if "mcq" not in qt.lower()]
+                default_types = list(type_pool)
+            else:
+                type_pool = list(dict.fromkeys(["Subjective"] + relevant_qtypes))
+                default_types = list(type_pool)
+
+            with st.expander("🔧 Optional Topic & Advanced Filters", expanded=False):
+                sel_topics = st.multiselect(
+                    "Filter by Specific Topic(s) (Optional — leave empty for all topics)",
+                    available_topics,
+                    default=[],
+                )
+                if format_mode == "Objective (MCQ)":
+                    sel_types = default_types
+                    st.caption("Format locked to Objective 4-option MCQs.")
+                else:
+                    sel_types = st.multiselect(
+                        "Refine Question Type(s) (Optional)",
+                        type_pool,
+                        default=default_types,
+                        help=f"Question formats relevant to {active_cat}.",
+                    )
+
+            # Real-time count directly from the Question Bank
             matching_count = 0
             query_cat, query_field = active_cat, active_field
             if sel_subjects and sel_difficulties and sel_types:
@@ -361,9 +372,9 @@ def render_question_generator_page():
                 rs1, rs2 = st.columns([3, 2])
                 with rs1:
                     st.markdown("##### 📚 Question Bank Availability")
-                    st.write(f"**Matching Questions Ready for {active_field}:** `{matching_count}`")
+                    st.write(f"**Matching Available Questions for {active_field}:** `{matching_count}`")
                     if matching_count == 0 and sel_subjects and sel_difficulties and sel_types:
-                        st.caption("No questions matched those exact filters yet. Try choosing All Formats or broader subjects/difficulties.")
+                        st.caption("No saved questions matched those exact filters yet — starting the test will search configured online sources automatically.")
                 with rs2:
                     start_btn = st.button("🚀 Start Mock Test", use_container_width=True, type="primary")
 
@@ -374,29 +385,37 @@ def render_question_generator_page():
                     st.error("Please select at least one Difficulty tier.")
                 elif not sel_types:
                     st.error("Please select at least one Question Type.")
-                elif matching_count == 0:
-                    st.warning(
-                        f"No active questions matched those exact filters for **{active_field}**. "
-                        "Please select another subject, difficulty, or question format."
-                    )
                 else:
-                    with st.spinner("Loading mock test from question bank..."):
-                        fetched_qs = retrieve_questions(
-                            field_category=query_cat,
-                            specific_field=query_field,
+                    with st.spinner("Preparing mock test from Question Bank (fetching online only if needed)..."):
+                        rep = retrieve_with_online_fallback(
+                            field_category=active_cat,
+                            specific_field=active_field,
                             subjects=sel_subjects,
                             topics=sel_topics if sel_topics else None,
                             difficulties=sel_difficulties,
                             question_types=sel_types,
-                            count=q_count,
+                            requested_count=int(q_count),
                             shuffle=True,
-                            is_active=True,
                         )
+                    fetched_qs = rep.get("questions", [])
+                    query_cat = rep.get("query_category", query_cat)
+                    query_field = rep.get("query_field", query_field)
+
+                    if rep.get("online_triggered"):
+                        st.info(
+                            f"📥 **Question Sync Summary:** Existing: `{rep.get('db_count_before', 0)}` | "
+                            f"Fetched: `{rep.get('online_fetched_raw', 0)}` | "
+                            f"Newly Saved: `{rep.get('newly_stored_count', 0)}` | "
+                            f"Duplicates Skipped: `{rep.get('duplicates_skipped_count', 0)}` | "
+                            f"Rejected: `{rep.get('online_rejected_count', 0)}` | "
+                            f"Total Available: `{rep.get('total_available_after', 0)}`"
+                        )
+
                     if fetched_qs:
                         if len(fetched_qs) < q_count:
                             st.info(
-                                f"ℹ️ Showing **{len(fetched_qs)}** available question(s) (requested {q_count}). "
-                                "Additional questions can be fetched online or added by an administrator over time."
+                                f"ℹ️ Showing **{len(fetched_qs)}** available question(s) out of {q_count} requested "
+                                f"({rep.get('status_message', 'limited matching questions available')})."
                             )
                         st.session_state.preselected_practice_subject = None
                         attempt_doc = start_mock_test_attempt(
@@ -415,6 +434,7 @@ def render_question_generator_page():
                         )
                         st.session_state.active_practice_test = attempt_doc
                         st.session_state.practice_user_answers = {}
+                        st.session_state.practice_marked_review = []
                         st.session_state.practice_test_submitted = False
                         st.session_state.practice_test_results = None
                         st.session_state.current_question_idx = 0
@@ -453,14 +473,20 @@ def render_question_generator_page():
                 st.session_state.current_question_idx = curr_idx
                 user_answers = st.session_state.practice_user_answers
 
+                marked_list = list(st.session_state.get("practice_marked_review") or [])
+                marked_set = set(marked_list)
                 attempted_cnt = sum(1 for q in questions if is_question_attempted(user_answers.get(q["question_id"])))
                 unattempted_cnt = total_q - attempted_cnt
+                marked_cnt = sum(1 for q in questions if q["question_id"] in marked_set)
 
                 # TOP BAR: Mock Test Header (left) + Live Server-Synced Countdown Timer (right)
                 top_left, top_right = st.columns([3, 2])
                 with top_left:
                     st.subheader(f"📝 {test_data['specific_field']} — Online Mock Test")
-                    st.caption(f"Total Questions: **{total_q}** &nbsp;|&nbsp; Attempted: **{attempted_cnt}** &nbsp;|&nbsp; Unattempted: **{unattempted_cnt}**")
+                    st.caption(
+                        f"Total Questions: **{total_q}** &nbsp;|&nbsp; Attempted: **{attempted_cnt}** "
+                        f"&nbsp;|&nbsp; Unattempted: **{unattempted_cnt}** &nbsp;|&nbsp; Marked for Review: **{marked_cnt}**"
+                    )
 
                 with top_right:
                     @st.fragment(run_every=1)
@@ -519,15 +545,22 @@ def render_question_generator_page():
 
                     with st.container(border=True):
                         q_hdr1, q_hdr2 = st.columns([3, 1])
+                        is_marked_curr = qid in marked_set
                         with q_hdr1:
                             st.markdown(f"**Question {curr_idx + 1} of {total_q}**")
                         with q_hdr2:
-                            st.markdown(
-                                "<div style='text-align:right;font-weight:600;color:#2ecc71;'>🟢 Answered</div>"
-                                if is_ans_curr
-                                else "<div style='text-align:right;font-weight:600;color:#94a3b8;'>⚪ Unattempted</div>",
-                                unsafe_allow_html=True,
-                            )
+                            if is_marked_curr:
+                                st.markdown(
+                                    "<div style='text-align:right;font-weight:600;color:#a855f7;'>🟣 Marked for Review</div>",
+                                    unsafe_allow_html=True,
+                                )
+                            else:
+                                st.markdown(
+                                    "<div style='text-align:right;font-weight:600;color:#2ecc71;'>🟢 Answered</div>"
+                                    if is_ans_curr
+                                    else "<div style='text-align:right;font-weight:600;color:#94a3b8;'>⚪ Unattempted</div>",
+                                    unsafe_allow_html=True,
+                                )
 
                         st.markdown(f"#### {q.get('question', '')}")
 
@@ -577,33 +610,46 @@ def render_question_generator_page():
                                 on_change=_on_txt_change,
                             )
 
-                    # Bottom Test Navigation Bar
-                    nb1, nb2, nb3, nb4 = st.columns(4)
+                    # Bottom Test Navigation Bar (with Mark for Review)
+                    nb1, nb2, nb3, nb4, nb5 = st.columns(5)
                     with nb1:
                         if st.button("⬅️ Previous", use_container_width=True, disabled=(curr_idx == 0)):
                             st.session_state.current_question_idx = curr_idx - 1
                             sync_mock_test_progress(
-                                attempt_id, user_answers, curr_idx - 1, is_evaluator=is_evaluator_mode()
+                                attempt_id, user_answers, curr_idx - 1, is_evaluator=is_evaluator_mode(), marked_for_review=marked_list
                             )
                             st.rerun()
                     with nb2:
+                        review_btn_lbl = "🔖 Unmark Review" if qid in marked_set else "🔖 Mark for Review"
+                        if st.button(review_btn_lbl, key=f"btn_mark_rev_{curr_idx}", use_container_width=True):
+                            updated_rev = list(st.session_state.get("practice_marked_review") or [])
+                            if qid in updated_rev:
+                                updated_rev.remove(qid)
+                            else:
+                                updated_rev.append(qid)
+                            st.session_state.practice_marked_review = updated_rev
+                            sync_mock_test_progress(
+                                attempt_id, user_answers, curr_idx, is_evaluator=is_evaluator_mode(), marked_for_review=updated_rev
+                            )
+                            st.rerun()
+                    with nb3:
                         if st.button("🧹 Clear", use_container_width=True):
                             user_answers.pop(qid, None)
                             for wk in (f"tb_opt_{attempt_id}_{qid}", f"tb_txt_{attempt_id}_{qid}"):
                                 if wk in st.session_state:
                                     del st.session_state[wk]
                             sync_mock_test_progress(
-                                attempt_id, user_answers, curr_idx, is_evaluator=is_evaluator_mode()
-                            )
-                            st.rerun()
-                    with nb3:
-                        if st.button("Next ➡️", use_container_width=True, disabled=(curr_idx >= total_q - 1)):
-                            st.session_state.current_question_idx = curr_idx + 1
-                            sync_mock_test_progress(
-                                attempt_id, user_answers, curr_idx + 1, is_evaluator=is_evaluator_mode()
+                                attempt_id, user_answers, curr_idx, is_evaluator=is_evaluator_mode(), marked_for_review=marked_list
                             )
                             st.rerun()
                     with nb4:
+                        if st.button("Next ➡️", use_container_width=True, disabled=(curr_idx >= total_q - 1)):
+                            st.session_state.current_question_idx = curr_idx + 1
+                            sync_mock_test_progress(
+                                attempt_id, user_answers, curr_idx + 1, is_evaluator=is_evaluator_mode(), marked_for_review=marked_list
+                            )
+                            st.rerun()
+                    with nb5:
                         if st.button("📤 Submit Test", key="btn_submit_bottom", type="primary", use_container_width=True):
                             st.session_state.show_exit_confirm = False
                             st.session_state.show_submit_confirm = True
@@ -611,10 +657,11 @@ def render_question_generator_page():
                 with col_nav:
                     with st.container(border=True):
                         st.markdown("##### 🧭 Question Palette")
-                        pm1, pm2 = st.columns(2)
-                        pm1.metric("Attempted", attempted_cnt)
-                        pm2.metric("Unattempted", unattempted_cnt)
-                        st.caption("🟢 Answered &nbsp;|&nbsp; ⚪ Unattempted")
+                        pm1, pm2, pm3 = st.columns(3)
+                        pm1.metric("Answered", attempted_cnt)
+                        pm2.metric("Review", marked_cnt)
+                        pm3.metric("Left", unattempted_cnt)
+                        st.caption("🟢 Answered &nbsp;|&nbsp; 🟣 Review &nbsp;|&nbsp; ⚪ Unattempted")
 
                         # Responsive numbered question grid (4 per row)
                         per_row = 4
@@ -625,8 +672,10 @@ def render_question_generator_page():
                                 if q_i >= total_q:
                                     break
                                 q_obj = questions[q_i]
-                                answered_flag = is_question_attempted(user_answers.get(q_obj["question_id"]))
-                                icon = "🟢" if answered_flag else "⚪"
+                                q_obj_id = q_obj["question_id"]
+                                answered_flag = is_question_attempted(user_answers.get(q_obj_id))
+                                marked_flag = q_obj_id in marked_set
+                                icon = "🟣" if marked_flag else ("🟢" if answered_flag else "⚪")
                                 with row_cols[offset]:
                                     if st.button(
                                         f"{icon} {q_i + 1}",
@@ -636,7 +685,7 @@ def render_question_generator_page():
                                     ):
                                         st.session_state.current_question_idx = q_i
                                         sync_mock_test_progress(
-                                            attempt_id, user_answers, q_i, is_evaluator=is_evaluator_mode()
+                                            attempt_id, user_answers, q_i, is_evaluator=is_evaluator_mode(), marked_for_review=marked_list
                                         )
                                         st.rerun()
 
@@ -784,7 +833,7 @@ def render_question_generator_page():
     # VIEW 2: STUDENT PRACTICE HISTORY & TOPIC MASTERY
     # =========================================================================
     else:
-        st.subheader("📈 Practice History & Topic Mastery (Real MongoDB)")
+        st.subheader("📈 Practice History & Topic Mastery")
 
         scope = st.radio(
             "History Scope",

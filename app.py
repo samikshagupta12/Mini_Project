@@ -62,15 +62,9 @@ if is_db_connected:
 model_ready, model_meta, model_msg = ensure_model_initialized()
 
 # 4. Remember Me: Auto-Restore Active Session Across Browser Refreshes and App Restarts
+# Security: Never read or write persistent session tokens in URL query parameters.
 if not get_current_student() and not is_admin_logged_in() and not is_evaluator_mode():
-    token_to_check = None
-    try:
-        token_to_check = st.query_params.get("session_token")
-    except Exception:
-        token_to_check = None
-
-    if not token_to_check:
-        token_to_check = get_persisted_session_token()
+    token_to_check = get_persisted_session_token()
 
     if token_to_check:
         restored_student = validate_user_session(token_to_check)
@@ -78,16 +72,12 @@ if not get_current_student() and not is_admin_logged_in() and not is_evaluator_m
             set_current_student(restored_student)
             set_active_session_token(token_to_check)
             try:
-                st.query_params["session_token"] = token_to_check
-            except Exception:
-                pass
-            try:
                 from modules.computation_engine import compute_entire_program
                 compute_entire_program(restored_student.get("_id"))
             except Exception:
                 pass
             if st.session_state.current_page == "Login / Register":
-                st.session_state.current_page = "Home Dashboard"
+                st.session_state.current_page = "Home"
 
 # ----------------- SIDEBAR HEADER & PORTAL STATUS -----------------
 st.sidebar.title("🎓 AI INTERVIEW PREPARATION SYSTEM")
@@ -190,7 +180,7 @@ elif current_student:
         st.sidebar.caption(f"📂 **Category:** {active_cat}")
         if st.sidebar.button("🔄 Change Interview Field", use_container_width=True):
             st.session_state.show_field_selector = True
-            st.session_state.current_page = "Home Dashboard"
+            st.session_state.current_page = "Home"
             st.rerun()
     else:
         st.sidebar.caption("🎯 **Field:** Not Selected Yet")
@@ -246,65 +236,52 @@ elif admin_active:
     st.sidebar.markdown("### 🛡️ Administrator Hub")
     admin_pages = [
         "Admin and Question Management",
-        "Home Dashboard (Preview)",
+        "Home (Preview)",
     ]
-    current_idx = 1 if st.session_state.current_page == "Home Dashboard" else 0
+    current_idx = 1 if st.session_state.current_page in ("Home", "Home Dashboard", "Home (Preview)") else 0
     admin_choice = st.sidebar.radio("Admin Options", admin_pages, index=current_idx)
     if admin_choice == "Admin and Question Management":
         st.session_state.current_page = "Admin and Question Management"
     else:
-        st.session_state.current_page = "Home Dashboard"
+        st.session_state.current_page = "Home"
 
-# Case 3: Authenticated Student -> Category-Filtered Navigation
+# Case 3: Authenticated Student -> Simplified 6-Item Student Navigation
 else:
     st.sidebar.markdown("### 🧭 Student Workspace")
 
-    CATEGORY_MAP = {
-        "📋 All Modules": [
-            "Home Dashboard",
-            "Student Profile",
-            "Interview Question Generator",
-            "Previous Year Questions (PYQs)",
-            "Personalized Learning Roadmap",
-            "Interview Readiness Prediction",
-            "Performance Analytics",
-            "Assessment History",
-        ],
-        "🏠 Core Hub": [
-            "Home Dashboard",
-            "Student Profile",
-        ],
-        "🎯 Practice & Roadmap": [
-            "Interview Question Generator",
-            "Previous Year Questions (PYQs)",
-            "Personalized Learning Roadmap",
-        ],
-        "📊 Progress & Analytics": [
-            "Interview Readiness Prediction",
-            "Performance Analytics",
-            "Assessment History",
-        ],
+    STUDENT_NAV_ITEMS = [
+        "Home",
+        "Practice Questions",
+        "Previous Year Questions",
+        "Learning Roadmap",
+        "Progress and History",
+        "Profile",
+    ]
+    PAGE_ALIASES = {
+        "Home Dashboard": "Home",
+        "Home Dashboard (Preview)": "Home",
+        "Home (Preview)": "Home",
+        "Interview Question Generator": "Practice Questions",
+        "Previous Year Questions (PYQs)": "Previous Year Questions",
+        "Personalized Learning Roadmap": "Learning Roadmap",
+        "Interview Readiness Prediction": "Progress and History",
+        "Performance Analytics": "Progress and History",
+        "Assessment History": "Progress and History",
+        "Student Profile": "Profile",
     }
 
-    selected_cat = st.sidebar.selectbox(
-        "View Section",
-        list(CATEGORY_MAP.keys()),
-        index=0,
-        key="nav_category_selector"
-    )
+    canonical_page = PAGE_ALIASES.get(st.session_state.current_page, st.session_state.current_page)
+    if canonical_page not in STUDENT_NAV_ITEMS:
+        canonical_page = STUDENT_NAV_ITEMS[0]
 
-    available_pages = CATEGORY_MAP[selected_cat]
-
-    if st.session_state.current_page not in available_pages:
-        st.session_state.current_page = available_pages[0]
-
-    current_page_idx = available_pages.index(st.session_state.current_page)
+    current_page_idx = STUDENT_NAV_ITEMS.index(canonical_page)
     selected_page = st.sidebar.radio(
-        "Modules",
-        available_pages,
+        "Navigation",
+        STUDENT_NAV_ITEMS,
         index=current_page_idx,
     )
-    st.session_state.current_page = selected_page
+    if selected_page != canonical_page or st.session_state.current_page not in PAGE_ALIASES:
+        st.session_state.current_page = selected_page
 
 st.sidebar.divider()
 
@@ -348,14 +325,20 @@ if not db_details["is_connected"]:
 target_page = st.session_state.current_page
 
 STUDENT_ONLY_PAGES = (
+    "Home",
     "Home Dashboard",
-    "Student Profile",
+    "Practice Questions",
     "Interview Question Generator",
+    "Previous Year Questions",
     "Previous Year Questions (PYQs)",
+    "Learning Roadmap",
     "Personalized Learning Roadmap",
+    "Progress and History",
     "Interview Readiness Prediction",
     "Performance Analytics",
     "Assessment History",
+    "Profile",
+    "Student Profile",
 )
 
 if is_evaluator_mode() and target_page in STUDENT_ONLY_PAGES and current_student:
@@ -364,7 +347,7 @@ if is_evaluator_mode() and target_page in STUDENT_ONLY_PAGES and current_student
         with eb1:
             st.markdown(
                 f"🎓 **Evaluator Testing Mode** &nbsp;|&nbsp; Sample Candidate: **{current_student.get('name')}** "
-                f"(`{current_student.get('target_role')}`) &nbsp;|&nbsp; *Isolated session — production MongoDB student records are untouched.*"
+                f"(`{current_student.get('target_role')}`) &nbsp;|&nbsp; *Isolated session — production student records are untouched.*"
             )
         with eb2:
             if st.button("🔄 Switch Candidate Profiles", key="top_eval_profiles", use_container_width=True):
@@ -388,37 +371,41 @@ elif target_page == "Login / Register":
     from modules.login import render_login_page
     render_login_page()
 
-elif target_page in ("Home Dashboard", "Home Dashboard (Preview)"):
+elif target_page in ("Home", "Home Dashboard", "Home Dashboard (Preview)", "Home (Preview)"):
     from modules.home_dashboard import render_home_dashboard
     render_home_dashboard()
 
-elif target_page == "Student Profile":
+elif target_page in ("Profile", "Student Profile"):
     from modules.student_profile import render_student_profile_page
     render_student_profile_page()
 
-elif target_page == "Interview Question Generator":
+elif target_page in ("Practice Questions", "Interview Question Generator"):
     from modules.question_generator import render_question_generator_page
     render_question_generator_page()
 
-elif target_page == "Previous Year Questions (PYQs)":
+elif target_page in ("Previous Year Questions", "Previous Year Questions (PYQs)"):
     from modules.pyq_practice import render_pyq_practice_page
     render_pyq_practice_page()
 
-elif target_page == "Personalized Learning Roadmap":
+elif target_page in ("Learning Roadmap", "Personalized Learning Roadmap"):
     from modules.learning_roadmap import render_learning_roadmap_page
     render_learning_roadmap_page()
 
-elif target_page == "Interview Readiness Prediction":
-    from modules.readiness_prediction import render_readiness_prediction_page
-    render_readiness_prediction_page()
-
-elif target_page == "Performance Analytics":
-    from modules.analytics import render_performance_analytics_page
-    render_performance_analytics_page()
-
-elif target_page == "Assessment History":
-    from modules.assessment_history import render_assessment_history_page
-    render_assessment_history_page()
+elif target_page in ("Progress and History", "Interview Readiness Prediction", "Performance Analytics", "Assessment History"):
+    tab_prog, tab_ana, tab_hist = st.tabs([
+        "📊 Preparation Progress",
+        "📈 Performance Analytics",
+        "📜 Assessment History",
+    ])
+    with tab_prog:
+        from modules.readiness_prediction import render_readiness_prediction_page
+        render_readiness_prediction_page()
+    with tab_ana:
+        from modules.analytics import render_performance_analytics_page
+        render_performance_analytics_page()
+    with tab_hist:
+        from modules.assessment_history import render_assessment_history_page
+        render_assessment_history_page()
 
 elif target_page in ("Admin and Question Management", "Admin Access Portal"):
     from modules.admin_questions import render_admin_questions_page

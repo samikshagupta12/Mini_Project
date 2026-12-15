@@ -30,7 +30,7 @@ def render_student_profile_page():
 
     students_col = get_students_collection()
     if students_col is None:
-        st.error("Database connection unavailable. Please check your MongoDB setup.")
+        st.error("Storage service is temporarily unavailable. Please try again later.")
         return
 
     current = get_current_student()
@@ -48,8 +48,8 @@ def render_student_profile_page():
     if is_evaluator_mode():
         st.info(
             "🎓 **Evaluator Testing Mode — Sample Candidate Profile**\n\n"
-            "You are inspecting a predefined sample candidate profile. Production student accounts, "
-            "passwords, and MongoDB records are completely isolated and protected from viewing or modification."
+            "You are inspecting a predefined sample candidate profile. Student accounts, "
+            "passwords, and production records are completely isolated and protected from viewing or modification."
         )
         ec1, ec2 = st.columns(2)
         ec1.markdown(f"**Sample Candidate:** {current.get('name')}")
@@ -91,10 +91,10 @@ def render_student_profile_page():
     with c_prof2:
         if st.button("🔄 Change Field", use_container_width=True):
             st.session_state.show_field_selector = True
-            st.session_state.current_page = "Home Dashboard"
+            st.session_state.current_page = "Home"
             st.rerun()
 
-    tab_profile, tab_security, tab_switch = st.tabs(["📋 Edit Profile Details", "🔒 Change Password", "🔄 Switch Profile (Evaluator Mode)"])
+    tab_profile, tab_security = st.tabs(["📋 Edit Profile Details", "🔒 Change Password"])
 
     # --- TAB 1: EDIT PROFILE ---
     with tab_profile:
@@ -129,7 +129,7 @@ def render_student_profile_page():
                 else:
                     target_role = current.get("target_role")
                     preferred_language = current.get("preferred_language")
-                    st.caption("ℹ️ Switch or choose your active Interview Category & Field from the Home Dashboard.")
+                    st.caption("ℹ️ Switch or choose your active Interview Category & Field from the Home screen.")
 
             submitted = st.form_submit_button("💾 Save Profile Changes", use_container_width=True)
 
@@ -166,7 +166,7 @@ def render_student_profile_page():
                     except Exception:
                         pass
 
-                    st.success("✅ Profile updated successfully! System synchronized with MongoDB.")
+                    st.success("✅ Profile updated successfully! Your account has been synchronized.")
                     st.rerun()
 
     # --- TAB 2: CHANGE PASSWORD ---
@@ -191,39 +191,13 @@ def render_student_profile_page():
                     )
                     st.success("🎉 Password updated successfully! Your account is secured with salted PBKDF2 hashing.")
 
-    # --- TAB 3: SWITCH PROFILE (EVALUATOR MODE) ---
-    with tab_switch:
-        st.markdown("#### Quick Profile Switcher (Academic Evaluation)")
-        st.caption("Instructors and evaluators can switch between existing student records stored in MongoDB:")
-        
-        existing_students = list(students_col.find().sort("name", 1))
-        options = [f"{s.get('name', 'Unknown')} ({s.get('email', '')})" for s in existing_students]
-        
-        current_email = current.get("email")
-        default_idx = 0
-        for idx, s in enumerate(existing_students):
-            if s.get("email") == current_email:
-                default_idx = idx
-                break
-
-        selected_opt = st.selectbox("Select Account", options, index=default_idx)
-        
-        c_sw1, c_sw2 = st.columns(2)
-        with c_sw1:
-            if st.button("🔄 Switch to Selected Account", use_container_width=True):
-                selected_email = selected_opt.split("(")[-1].rstrip(")")
-                target_doc = students_col.find_one({"email": selected_email})
-                if target_doc:
-                    set_current_student(serialize_doc(target_doc))
-                    try:
-                        from modules.computation_engine import compute_entire_program
-                        compute_entire_program(target_doc["_id"])
-                    except Exception:
-                        pass
-                    st.success(f"Switched to {target_doc.get('name')}!")
-                    st.rerun()
-
-        with c_sw2:
-            if st.button("🚪 Sign Out to Login Portal", use_container_width=True):
-                clear_current_student()
-                st.rerun()
+    st.divider()
+    if st.button("🚪 Sign Out to Login Portal", key="profile_sign_out_btn"):
+        from utils.session_manager import get_active_session_token
+        from utils.auth import invalidate_user_session
+        active_tok = get_active_session_token()
+        if active_tok:
+            invalidate_user_session(session_token=active_tok, student_id=current.get("_id"))
+        clear_current_student()
+        st.session_state.current_page = "Login / Register"
+        st.rerun()

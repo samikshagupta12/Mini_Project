@@ -105,10 +105,10 @@ def render_readiness_prediction_page():
 
     active_cat, active_field = get_active_career_field()
     if not active_cat or not active_field:
-        st.info("📌 Please select your interview field on the Home Dashboard first.")
+        st.info("📌 Please select your interview field on the Home screen first.")
         if st.button("🧭 Select Interview Field", type="primary"):
             st.session_state.show_field_selector = True
-            st.session_state.current_page = "Home Dashboard"
+            st.session_state.current_page = "Home"
             st.rerun()
         return
 
@@ -194,7 +194,7 @@ def render_readiness_prediction_page():
         if tech_label and eval_mode:
             st.caption(f"Technical Readiness Level: **{tech_label}**")
         if st.button("🎯 Start a Practice Test", type="primary"):
-            st.session_state.current_page = "Interview Question Generator"
+            st.session_state.current_page = "Practice Questions"
             st.rerun()
         return
 
@@ -222,9 +222,9 @@ def render_readiness_prediction_page():
     c1, c2 = st.columns(2)
     with c1:
         if st.button("🎯 Continue Practising", type="primary", use_container_width=True):
-            st.session_state.current_page = "Interview Question Generator"
+            st.session_state.current_page = "Practice Questions"
             st.rerun()
     with c2:
         if st.button("🛣️ View Personalized Learning Roadmap", use_container_width=True):
-            st.session_state.current_page = "Personalized Learning Roadmap"
+            st.session_state.current_page = "Learning Roadmap"
             st.rerun()

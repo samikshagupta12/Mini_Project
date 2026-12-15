@@ -158,13 +158,12 @@ def test_removed_modules_absent_and_readiness_simplified_in_ui():
     assert "Skill Assessment" not in sidebar_radio_options
     assert "Strong and Weak Topic Analysis" not in sidebar_radio_options
     for req_page in (
-        "Home Dashboard",
-        "Student Profile",
-        "Interview Question Generator",
-        "Personalized Learning Roadmap",
-        "Interview Readiness Prediction",
-        "Performance Analytics",
-        "Assessment History",
+        "Home",
+        "Practice Questions",
+        "Previous Year Questions",
+        "Learning Roadmap",
+        "Progress and History",
+        "Profile",
     ):
         assert req_page in sidebar_radio_options
 

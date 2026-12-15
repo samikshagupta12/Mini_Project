@@ -24,7 +24,7 @@ plt.rcParams["font.size"] = 10
 def _render_domain_analytics(current_student: dict, active_cat: str, active_field: str):
     """Renders Matplotlib analytics charts specifically for the active career field's MongoDB practice history."""
     st.title(f"📊 Performance Analytics: {active_field}")
-    st.write(f"Visual analytics built from your Real MongoDB practice sessions in **{active_field}** ({active_cat}).")
+    st.write(f"Visual analytics built from your saved practice sessions in **{active_field}** ({active_cat}).")
 
     student_id = to_object_id(current_student.get("_id"))
     p_analytics = get_student_practice_analytics(student_id, specific_field=active_field)
@@ -33,7 +33,7 @@ def _render_domain_analytics(current_student: dict, active_cat: str, active_fiel
     if p_analytics["total_sessions"] == 0:
         st.info(f"ℹ️ Complete at least one practice test in **{active_field}** to generate field analytics.")
         if st.button(f"🎯 Start Practicing {active_field}"):
-            st.session_state.current_page = "Interview Question Generator"
+            st.session_state.current_page = "Practice Questions"
             st.rerun()
         return
 
@@ -113,10 +113,7 @@ def render_performance_analytics_page():
         )
 
     if not history:
-        st.info("ℹ️ No performance history available yet. Complete a practice test to start tracking your progress.")
-        if st.button("Go to Practice Tests"):
-            st.session_state.current_page = "Interview Question Generator"
-            st.rerun()
+        _render_domain_analytics(current_student, active_cat or "Technical and IT", active_field or "Software Developer")
         return
 
     latest = history[-1]

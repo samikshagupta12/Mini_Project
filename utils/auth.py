@@ -390,12 +390,14 @@ def authenticate_admin(email: str, password: str) -> Tuple[bool, Optional[Dict[s
     if not clean_email or not password:
         return False, None, "Please enter both administrator email and password."
 
-    # 1. Verify against configured System Administrator credentials
-    if clean_email == ADMIN_EMAIL.strip().lower():
-        if password == ADMIN_PASSWORD:
+    # 1. Verify against configured System Administrator environment credentials (fail closed if unconfigured)
+    configured_email = (ADMIN_EMAIL or "").strip().lower()
+    configured_pw = ADMIN_PASSWORD or ""
+    if configured_email and configured_pw and clean_email == configured_email:
+        if hmac.compare_digest(password, configured_pw):
             admin_doc = {
                 "name": "System Administrator",
-                "email": ADMIN_EMAIL,
+                "email": ADMIN_EMAIL.strip(),
                 "role": "admin",
                 "is_admin": True,
                 "authenticated_at": datetime.now(timezone.utc).isoformat(),
@@ -404,7 +406,7 @@ def authenticate_admin(email: str, password: str) -> Tuple[bool, Optional[Dict[s
         else:
             return False, None, "Invalid administrator password."
 
-    # 2. Check MongoDB for registered user accounts carrying role='admin'
+    # 2. Check database for registered user accounts carrying role='admin'
     students_col = get_students_collection()
     if students_col is not None:
         user = students_col.find_one({"email": clean_email, "role": "admin"})
@@ -416,6 +418,9 @@ def authenticate_admin(email: str, password: str) -> Tuple[bool, Optional[Dict[s
                 return True, admin_doc, "Administrator authentication successful!"
             else:
                 return False, None, "Invalid administrator password."
+
+    if not configured_email or not configured_pw:
+        return False, None, "Administrator credentials are not configured on the server."
 
     return False, None, "No administrator account found with this email."
 

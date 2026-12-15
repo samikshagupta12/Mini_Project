@@ -164,55 +164,86 @@ def retrieve_with_online_fallback(
             "duplicates_skipped_count": 0,
             "total_available_after": db_count_before,
             "provider_statuses": {},
-            "status_message": f"MongoDB Question Bank: {db_count_before} matching questions available (retrieved directly without unnecessary online search).",
+            "status_message": f"Question Bank: {db_count_before} matching questions available (retrieved directly without unnecessary online search).",
             "error_message": None,
         }
 
-    # STEP 4: Initiate Online Question Fetching
-    target_subject = subjects[0] if subjects else "Core Concepts"
-    target_topic = topics[0] if (topics and len(topics) > 0) else target_subject
-    target_diff = diffs[0] if len(diffs) == 1 else "Intermediate"
-    fetch_target_n = max(fetch_batch_size, (requested_count - db_count_before) + 2) if not force_online_fetch else fetch_batch_size
+    # STEP 4–8: Controlled Multi-Subject / Multi-Difficulty Online Fetching & Permanent Storage
+    target_subjects = list(dict.fromkeys(subjects)) if subjects else ["Core Concepts"]
+    target_diffs = list(dict.fromkeys(diffs)) if diffs else ["Intermediate"]
+    topic_pool = list(dict.fromkeys(topics)) if topics else []
 
-    fetch_report = fetch_online_questions(
-        field_category=resolved_cat,
-        specific_field=specific_field,
-        subject=target_subject,
-        topic=target_topic,
-        difficulty=target_diff,
-        question_types=qtypes,
-        max_results=min(fetch_target_n, 12),
-    )
+    all_raw_items: List[Dict[str, Any]] = []
+    all_valid_docs: List[Dict[str, Any]] = []
+    all_rejected_docs: List[Dict[str, Any]] = []
+    combined_provider_statuses: Dict[str, Any] = {}
+    fetch_errors: List[str] = []
+    save_errors: List[str] = []
+    newly_stored = 0
+    dups_skipped = 0
 
-    raw_items = fetch_report.get("questions", [])
+    needed_additional = max(1, requested_count - db_count_before) if not force_online_fetch else fetch_batch_size
+    max_batches = max(6, len(target_subjects) * len(target_diffs))
+    batch_pairs = [
+        (subj, diff)
+        for diff in target_diffs
+        for subj in target_subjects
+    ][:max_batches]
 
-    # STEP 5–7: Validate, clean, deduplicate, and classify
-    val_report = validate_fetched_batch(
-        raw_items,
-        target_category=resolved_cat,
-        target_field=specific_field,
-        target_subject=target_subject,
-        target_topic=target_topic,
-        target_difficulty=target_diff,
-        target_qtype=qtypes[0],
-    )
-    valid_docs = val_report["valid"]
-    rejected_docs = val_report["rejected"]
+    for idx_batch, (subj, diff) in enumerate(batch_pairs):
+        if not force_online_fetch and (db_count_before + newly_stored) >= requested_count:
+            break
+        remaining_batches = max(1, len(batch_pairs) - idx_batch)
+        remaining_gap = max(1, needed_additional - newly_stored)
+        per_batch_n = min(12, max(fetch_batch_size, (remaining_gap // remaining_batches) + 3))
+        target_topic = topic_pool[idx_batch % len(topic_pool)] if topic_pool else subj
 
-    # STEP 8: Duplicate-safe permanent storage in Real MongoDB
-    save_res = save_fetched_questions(valid_docs) if valid_docs else {
-        "success": True,
-        "inserted": 0,
-        "skipped_duplicates": 0,
-        "updated_metadata": 0,
-        "inserted_ids": [],
-        "errors": [],
-    }
+        try:
+            fetch_report = fetch_online_questions(
+                field_category=resolved_cat,
+                specific_field=specific_field,
+                subject=subj,
+                topic=target_topic,
+                difficulty=diff,
+                question_types=qtypes,
+                max_results=per_batch_n,
+            )
+        except Exception as exc:
+            fetch_errors.append(str(exc))
+            continue
 
-    newly_stored = save_res.get("inserted", 0)
-    dups_skipped = save_res.get("skipped_duplicates", 0)
+        batch_raw = fetch_report.get("questions", [])
+        all_raw_items.extend(batch_raw)
+        fetch_errors.extend(fetch_report.get("errors", []))
+        for p_name, p_stat in (fetch_report.get("provider_statuses") or {}).items():
+            combined_provider_statuses[p_name] = p_stat
 
-    # STEP 9: Re-query combined matching pool from Real MongoDB
+        if not batch_raw:
+            continue
+
+        # Validate, clean, deduplicate, and classify strictly within this subject + difficulty slice
+        val_report = validate_fetched_batch(
+            batch_raw,
+            target_category=resolved_cat,
+            target_field=specific_field,
+            target_subject=subj,
+            target_topic=target_topic,
+            target_difficulty=diff,
+            target_qtype=qtypes[0],
+        )
+        batch_valid = val_report["valid"]
+        batch_rejected = val_report["rejected"]
+        all_valid_docs.extend(batch_valid)
+        all_rejected_docs.extend(batch_rejected)
+
+        # Duplicate-safe permanent storage
+        if batch_valid:
+            save_res = save_fetched_questions(batch_valid)
+            newly_stored += save_res.get("inserted", 0)
+            dups_skipped += save_res.get("skipped_duplicates", 0)
+            save_errors.extend(save_res.get("errors", []))
+
+    # STEP 9: Re-query combined matching pool from database
     query_cat_after, query_field_after, total_after = resolve_query_scope(
         resolved_cat,
         specific_field,
@@ -233,24 +264,24 @@ def retrieve_with_online_fallback(
         is_active=True,
     ) if total_after > 0 else []
 
-    fetch_errors = list(fetch_report.get("errors", [])) + list(save_res.get("errors", []))
-    error_message = "; ".join(fetch_errors) if (fetch_errors and newly_stored == 0 and len(raw_items) == 0) else None
+    all_errors = fetch_errors + save_errors
+    error_message = "; ".join(all_errors) if (all_errors and newly_stored == 0 and len(all_raw_items) == 0) else None
 
     if newly_stored > 0:
         status_msg = (
-            f"Retrieved {len(valid_docs)} valid online question(s); "
-            f"{newly_stored} new question(s) permanently stored in MongoDB"
+            f"Retrieved {len(all_valid_docs)} valid online question(s); "
+            f"{newly_stored} new question(s) saved permanently to Question Bank"
             + (f" ({dups_skipped} duplicate(s) skipped)." if dups_skipped else ".")
         )
-    elif len(raw_items) > 0 and dups_skipped > 0:
+    elif len(all_raw_items) > 0 and dups_skipped > 0:
         status_msg = (
-            f"Online search returned {len(raw_items)} item(s); {dups_skipped} duplicate(s) already existed in MongoDB "
-            f"and {len(rejected_docs)} did not pass quality validation."
+            f"Online search returned {len(all_raw_items)} item(s); {dups_skipped} duplicate(s) already existed in the Question Bank "
+            f"and {len(all_rejected_docs)} did not pass quality validation."
         )
-    elif fetch_errors:
-        status_msg = f"Online fetching encountered provider errors ({'; '.join(fetch_errors[:2])}). Showing available MongoDB questions."
+    elif all_errors:
+        status_msg = f"Online fetching encountered provider errors ({'; '.join(all_errors[:2])}). Showing available Question Bank questions."
     else:
-        status_msg = "Online providers returned no additional matching questions for these exact filters. Showing available MongoDB questions."
+        status_msg = "Online providers returned no additional matching questions for these exact filters. Showing available Question Bank questions."
 
     return {
         "questions": combined_qs,
@@ -258,13 +289,13 @@ def retrieve_with_online_fallback(
         "query_field": query_field_after,
         "db_count_before": db_count_before,
         "online_triggered": True,
-        "online_fetched_raw": len(raw_items),
-        "online_valid_count": len(valid_docs),
-        "online_rejected_count": len(rejected_docs),
+        "online_fetched_raw": len(all_raw_items),
+        "online_valid_count": len(all_valid_docs),
+        "online_rejected_count": len(all_rejected_docs),
         "newly_stored_count": newly_stored,
         "duplicates_skipped_count": dups_skipped,
         "total_available_after": total_after,
-        "provider_statuses": fetch_report.get("provider_statuses", {}),
+        "provider_statuses": combined_provider_statuses,
         "status_message": status_msg,
         "error_message": error_message,
     }

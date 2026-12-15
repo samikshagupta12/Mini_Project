@@ -146,8 +146,10 @@ def render_pyq_practice_page() -> None:
         with st.container(border=True):
             b1, b2 = st.columns([4, 1])
             with b1:
+                is_verified_pyq = bool(q.get("verified")) or bool(q.get("exam_name") and q.get("exam_year") and q.get("source_pdf_url"))
+                pyq_badge = "🏷️ ORIGINAL PYQ (Verified Source)" if is_verified_pyq else "📄 Practice Paper Item"
                 st.markdown(
-                    f"**🏷️ ORIGINAL PYQ** &nbsp;|&nbsp; **{q.get('exam_name')} ({q.get('exam_year')})** "
+                    f"**{pyq_badge}** &nbsp;|&nbsp; **{q.get('exam_name')} ({q.get('exam_year')})** "
                     f"&nbsp;|&nbsp; {q.get('question_number')} &nbsp;|&nbsp; Format: `{fmt}` "
                     f"&nbsp;|&nbsp; Marks: `{q.get('marks', 1)}`"
                 )
@@ -268,7 +270,7 @@ def render_pyq_practice_page() -> None:
                 f"Q{idx}. [{q.get('exam_name')} {q.get('exam_year')} • {q.get('question_number')}] — {status_badge}",
                 expanded=(idx <= 3),
             ):
-                st.markdown(f"**🏷️ ORIGINAL PYQ:** {q.get('question_text')}")
+                st.markdown(f"**🏷️ {'ORIGINAL PYQ' if (q.get('verified') or q.get('source_pdf_url')) else 'EXAM ITEM'}:** {q.get('question_text')}")
                 if isinstance(q.get("options"), dict):
                     for k, v in q["options"].items():
                         st.write(f"({k}) {v}")
@@ -278,7 +280,7 @@ def render_pyq_practice_page() -> None:
                 else:
                     st.info("Official key not attached for this paper — self-evaluate using standard reference.")
                 if q.get("ai_explanation"):
-                    st.info(f"**AI EXPLANATION:** {q['ai_explanation']}")
+                    st.info(f"**AI EXPLANATION (Generated Study Reference):** {q['ai_explanation']}")
                 if q.get("source_pdf_url"):
                     st.caption(f"Source: {q.get('source_name')} | Paper URL: {q.get('source_pdf_url')}")
 
@@ -293,36 +295,34 @@ def render_pyq_practice_page() -> None:
     opts = get_pyq_filter_options()
     if not opts.get("exams"):
         st.info(
-            "No Original PYQs have been imported yet into MongoDB `pyq_questions`. "
-            "Administrators can import official papers from the **PYQ Papers & Imports** tab."
+            "No Original PYQs have been imported yet into the Question Bank. "
+            "Administrators can import official papers from the **PYQ Papers & Imports** console."
         )
         return
 
     with st.container(border=True):
         st.subheader("🎯 Filter Authentic Previous Year Questions")
-        c1, c2, c3 = st.columns(3)
+        c1, c2 = st.columns(2)
         with c1:
             sel_exam = st.selectbox("Examination", ["All"] + opts["exams"], key="pyq_f_exam")
+            sel_subj = st.selectbox("Subject", ["All"] + opts["subjects"], key="pyq_f_subj")
         with c2:
             sel_year_lbl = st.selectbox("Year", ["All"] + [str(y) for y in opts["years"]], key="pyq_f_year")
-        with c3:
             sel_fmt = st.selectbox("Question Format", ["All"] + opts["formats"], key="pyq_f_fmt")
 
-        c4, c5, c6 = st.columns(3)
-        with c4:
-            sel_subj = st.selectbox("Subject", ["All"] + opts["subjects"], key="pyq_f_subj")
-        with c5:
-            q_count = st.number_input("Number of Questions", min_value=1, max_value=30, value=10, step=1, key="pyq_f_cnt")
-        with c6:
-            practice_mode = st.selectbox(
-                "Practice Mode",
-                ["Standard PYQ Practice", "Timed Mock Exam Mode", "Random Shuffle"],
-                key="pyq_f_mode",
-            )
-
-        only_bm = False
-        if not eval_mode:
-            only_bm = st.checkbox("⭐ Only Show My Bookmarked PYQs", value=False, key="pyq_only_bm")
+        with st.expander("⚙️ Session Options (Question Count, Timer & Bookmarks)", expanded=False):
+            o1, o2 = st.columns(2)
+            with o1:
+                q_count = st.number_input("Number of Questions", min_value=1, max_value=30, value=10, step=1, key="pyq_f_cnt")
+            with o2:
+                practice_mode = st.selectbox(
+                    "Practice Mode",
+                    ["Standard PYQ Practice", "Timed Mock Exam Mode", "Random Shuffle"],
+                    key="pyq_f_mode",
+                )
+            only_bm = False
+            if not eval_mode:
+                only_bm = st.checkbox("⭐ Only Show My Bookmarked PYQs", value=False, key="pyq_only_bm")
 
         parsed_year = int(sel_year_lbl) if sel_year_lbl != "All" else None
         preview_list = query_pyqs(
@@ -337,7 +337,7 @@ def render_pyq_practice_page() -> None:
             bm_ids = set(get_student_pyq_bookmarks(student_id))
             preview_list = [q for q in preview_list if str(q.get("question_id")) in bm_ids][: int(q_count)]
 
-        st.info(f"📚 **Matching Original PYQs in Real MongoDB:** `{len(preview_list)}` ready")
+        st.info(f"📚 **Available Matching Original PYQs:** `{len(preview_list)}` ready")
 
         if st.button("🚀 Start PYQ Session", type="primary", use_container_width=True, disabled=(len(preview_list) == 0)):
             now = datetime.now(timezone.utc)

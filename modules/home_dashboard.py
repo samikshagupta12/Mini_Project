@@ -50,7 +50,7 @@ def _render_field_selection_screen(current_student: dict, active_cat: str, activ
 
     st.markdown(f"## WELCOME, {student_name.upper()}")
     st.markdown("### Which interview are you preparing for?")
-    st.caption("CHOOSE YOUR INTERVIEW PREPARATION FIELD — Your practice history, roadmaps, and progress are preserved separately per field in MongoDB.")
+    st.caption("Choose your interview preparation field — your practice history, learning roadmap, and progress are preserved separately per field.")
 
     if active_field:
         c_ret1, c_ret2 = st.columns([3, 1])
@@ -122,7 +122,7 @@ def _render_field_selection_screen(current_student: dict, active_cat: str, activ
                             specific_field=chosen_field,
                             is_active=True,
                         )
-                        st.caption(f"📚 `{q_available}` questions available in Real MongoDB for **{chosen_field}**")
+                        st.caption(f"📚 `{q_available}` questions available in Question Bank for **{chosen_field}**")
 
                         if st.button(
                             f"🚀 Select & Start: {chosen_field}",
@@ -131,7 +131,7 @@ def _render_field_selection_screen(current_student: dict, active_cat: str, activ
                             type="primary" if is_this_cat_active else "secondary",
                         ):
                             if not is_evaluator_mode():
-                                with st.spinner(f"Saving '{chosen_field}' to your MongoDB profile..."):
+                                with st.spinner(f"Saving '{chosen_field}' to your student profile..."):
                                     ok, updated_doc, msg = update_student_selected_field(
                                         student_id, cat_name, chosen_field
                                     )
@@ -235,9 +235,9 @@ def render_home_dashboard():
 
     # Field KPI Strip
     k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Questions in MongoDB", f"{field_q_count}", help=f"Includes {field_pyq_cnt} Original PYQ(s) in {active_cat} under Previous Year Questions.")
-    k2.metric(f"{active_field[:18]} Sessions", field_analytics["total_sessions"])
-    k3.metric("Field Practice Accuracy", f"{field_analytics['overall_accuracy']}%")
+    k1.metric("Available Questions", f"{field_q_count}", help=f"Includes {field_pyq_cnt} Original PYQ(s) under Previous Year Questions.")
+    k2.metric("Practice Sessions", field_analytics["total_sessions"])
+    k3.metric("Overall Accuracy", f"{field_analytics['overall_accuracy']}%")
     covered_topics = len(field_analytics.get("topic_performance", {}))
     k4.metric("Topics Practiced", f"{covered_topics}")
 
@@ -246,20 +246,20 @@ def render_home_dashboard():
     # Quick Action Buttons for the Active Field
     qa1, qa2, qa3, qa4 = st.columns(4)
     with qa1:
-        if st.button("🎯 Practice Interview Questions", use_container_width=True, type="primary"):
-            st.session_state.current_page = "Interview Question Generator"
+        if st.button("🚀 Start Practice", use_container_width=True, type="primary"):
+            st.session_state.current_page = "Practice Questions"
             st.rerun()
     with qa2:
-        if st.button("📜 Original PYQ Papers", use_container_width=True):
-            st.session_state.current_page = "Previous Year Questions (PYQs)"
+        if st.button("📜 Previous Year Questions", use_container_width=True):
+            st.session_state.current_page = "Previous Year Questions"
             st.rerun()
     with qa3:
-        if st.button("🛣️ Personalized Roadmap", use_container_width=True):
-            st.session_state.current_page = "Personalized Learning Roadmap"
+        if st.button("📊 View Progress", use_container_width=True):
+            st.session_state.current_page = "Progress and History"
             st.rerun()
     with qa4:
-        if st.button("📊 Preparation Progress", use_container_width=True):
-            st.session_state.current_page = "Interview Readiness Prediction"
+        if st.button("🛣️ Learning Roadmap", use_container_width=True):
+            st.session_state.current_page = "Learning Roadmap"
             st.rerun()
 
     st.divider()
@@ -294,141 +294,30 @@ def render_home_dashboard():
                     with c_a2:
                         if st.button("Practice →", key=f"dash_prac_{a_idx}_{subj_name}", use_container_width=True):
                             st.session_state.preselected_practice_subject = subj_name
-                            st.session_state.current_page = "Interview Question Generator"
+                            st.session_state.current_page = "Practice Questions"
                             st.rerun()
 
-    # Recommended Questions from Real MongoDB
-    rec_qs = get_recommended_questions_for_field(student_id, active_cat, active_field, limit=3)
-    if rec_qs:
-        st.divider()
-        st.subheader(f"💡 Recommended Questions for {active_field}")
-        for r_idx, rq in enumerate(rec_qs):
-            with st.expander(f"[{rq.get('difficulty')}] {rq.get('subject')} — {rq.get('question')[:95]}..."):
-                st.write(f"**Topic:** {rq.get('topic')} | **Type:** {rq.get('question_type')}")
-                st.write(f"**Question:** {rq.get('question')}")
-                if st.button("Practice This Area Now →", key=f"rec_jump_{r_idx}_{rq.get('question_id')}"):
-                    st.session_state.preselected_practice_subject = rq.get("subject")
-                    st.session_state.current_page = "Interview Question Generator"
-                    st.rerun()
-
-    # =========================================================================
-    # TECHNICAL & IT DECISION TREE COMPUTATION SECTION (STRICTLY FOR TECH ML)
-    # =========================================================================
-    if is_tech_ml:
-        st.divider()
-        comp = compute_entire_program(student_id)
-        st.session_state.system_computation = comp
-
-        if not comp.get("has_data", False):
-            st.info(
-                "🎯 **Track Your Preparation:** Complete practice tests in your selected field to view "
-                "your progress metrics and readiness insights."
-            )
-            if st.button("🚀 Start Practicing"):
-                st.session_state.current_page = "Interview Question Generator"
-                st.rerun()
-        else:
-            st.subheader("🤖 Technical & IT Readiness Metrics (Decision Tree + Composite Index)")
-            m1, m2, m3, m4, m5 = st.columns(5)
-            m1.metric("Overall Tech Score", f"{comp['overall_average']}%")
-
-            role_score = comp.get("role_weighted_score", comp["overall_average"])
-            role_delta = f"{round(role_score - comp['overall_average'], 1):+0.1f}% vs. raw"
-            m2.metric("Role-Weighted", f"{role_score}%", delta=role_delta)
-
-            comp_index = comp.get("composite_index", 0.0)
-            grade = comp.get("composite_grade", "N/A")
-            m3.metric("Composite Readiness", f"{comp_index}% ({grade})")
-
-            strong_cnt = len(comp.get("strong_topics", []))
-            weak_cnt = len(comp.get("weak_topics", []))
-            m4.metric("Competency Split", f"🟢 {strong_cnt} | 🔴 {weak_cnt}")
-
-            ml_status = comp.get("ml_prediction", "Evaluating...")
-            conf = comp.get("ml_confidence", 0)
-            m5.metric("ML Readiness Tier", ml_status, f"{conf}% Conf.")
-
-            col_v1, col_v2 = st.columns([3, 2])
-            with col_v1:
-                scores_dict = comp.get("topic_scores", {})
-                topics = list(scores_dict.keys())
-                scores = list(scores_dict.values())
-
-                fig, ax = plt.subplots(figsize=(7, 3.6))
-                colors = ["#2ECC71" if s >= 80 else ("#F39C12" if s >= 50 else "#E74C3C") for s in scores]
-                bars = ax.bar(range(len(topics)), scores, color=colors, edgecolor="#2C3E50", linewidth=0.7)
-                ax.set_ylim(0, 105)
-                ax.set_ylabel("Score (%)", fontsize=9)
-                ax.set_xticks(range(len(topics)))
-                short_labels = [t.replace(" and ", "/").replace("Programming", "Prog.").replace("Management Systems", "Mgt.") for t in topics]
-                ax.set_xticklabels(short_labels, rotation=45, ha="right", fontsize=8)
-                ax.axhline(80, color="#2ECC71", linestyle="--", alpha=0.5)
-                ax.axhline(50, color="#E74C3C", linestyle="--", alpha=0.5)
-                ax.grid(axis="y", linestyle=":", alpha=0.5)
-                for bar in bars:
-                    h = bar.get_height()
-                    ax.annotate(f"{int(h)}", xy=(bar.get_x() + bar.get_width() / 2, h),
-                                xytext=(0, 2), textcoords="offset points",
-                                ha="center", va="bottom", fontsize=7.5, fontweight="bold")
-                plt.tight_layout()
-                st.pyplot(fig)
-                plt.close(fig)
-
-            with col_v2:
-                weak_topics = comp.get("weak_topics", [])
-                if weak_topics:
-                    st.error("**Weak CS Areas (< 50%):**\n\n" + "\n".join([f"- **{w}** (`{scores_dict.get(w, 0)}%`)" for w in weak_topics]))
-                else:
-                    st.success("🎉 No CS assessment topics below 50%!")
-
-                if st.button("🔄 Recompute Technical State", use_container_width=True):
-                    with st.spinner("Recomputing..."):
-                        st.session_state.system_computation = compute_entire_program(student_id, force_roadmap_refresh=True)
-                    st.rerun()
-
-            if eval_mode and eval_store:
-                history = eval_store.get("assessments", [])
-            elif assessments_col is not None:
-                history = list(assessments_col.find({"student_id": student_id}).sort("created_at", -1))
-            else:
-                history = []
-            if history:
-                st.markdown("#### 🕒 Recent Technical Assessment Activity")
-                recent_rows = []
-                for idx, h in enumerate(history[:5]):
-                    created = h.get("created_at")
-                    date_str = created.strftime("%Y-%m-%d %H:%M") if hasattr(created, "strftime") else str(created)
-                    recent_rows.append({
-                        "Attempt": len(history) - idx,
-                        "Date": date_str,
-                        "Average Score": f"{h.get('average_score', 0)}%",
-                        "Strong Topics": len(h.get("strong_topics", [])),
-                        "Weak Topics": len(h.get("weak_topics", [])),
-                    })
-                st.dataframe(pd.DataFrame(recent_rows), use_container_width=True, hide_index=True)
-
-    # Non-Technical Field Readiness Guidance (Rule 8: Do not apply CS Decision Tree blindly)
+    # Recent Practice Activity (clean summary without clutter)
+    from database.question_service import get_student_practice_history
+    st.divider()
+    st.subheader(f"🕒 Recent Practice Activity ({active_field})")
+    recent_practice = (
+        (eval_store.get("practice_sessions", []) if eval_store else [])
+        if eval_mode
+        else get_student_practice_history(student_id, limit=5, specific_field=active_field)
+    )
+    if recent_practice:
+        recent_rows = []
+        for s in recent_practice:
+            dt = s.get("created_at")
+            dt_str = dt.strftime("%Y-%m-%d %H:%M") if hasattr(dt, "strftime") else str(dt)[:16]
+            recent_rows.append({
+                "Date": dt_str,
+                "Subject": s.get("subject", "General"),
+                "Difficulty": s.get("difficulty", "Mixed"),
+                "Score": f"{s.get('correct_count', 0)}/{s.get('total_questions', 0)}",
+                "Accuracy": f"{s.get('percentage', 0)}%",
+            })
+        st.dataframe(pd.DataFrame(recent_rows), use_container_width=True, hide_index=True)
     else:
-        st.divider()
-        st.subheader(f"🧭 {active_field} Readiness Criteria & Practice Breakdown")
-        st.info(
-            f"📌 **Domain-Specific Evaluation:** For **{active_field}** ({active_cat}), readiness is measured from "
-            "your domain practice accuracy, conceptual/situational topic coverage, and self-evaluations — "
-            "rather than the Computer Science Decision Tree model."
-        )
-        if field_analytics["total_sessions"] > 0:
-            weak_p = field_analytics.get("weak_practice_topics", [])
-            strong_p = field_analytics.get("strong_practice_topics", [])
-            c_rw1, c_rw2 = st.columns(2)
-            with c_rw1:
-                if strong_p:
-                    st.success(f"🟢 **Strong {active_field} Topics:** {', '.join(strong_p)}")
-                else:
-                    st.caption("Complete more practice sessions at >=75% accuracy to build Strong topics.")
-            with c_rw2:
-                if weak_p:
-                    st.error(f"🔴 **Needs Improvement (<50%):** {', '.join(weak_p)}")
-                else:
-                    st.caption("No critical weak topics detected yet in this field.")
-        else:
-            st.caption(f"Start a practice session above to build your **{active_field}** readiness profile in Real MongoDB.")
+        st.info(f"No practice sessions recorded yet for **{active_field}**. Click **Start Practice** above to begin!")

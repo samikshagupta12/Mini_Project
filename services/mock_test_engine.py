@@ -180,6 +180,7 @@ def start_mock_test_attempt(
         "question_ids": q_ids,
         "questions": sanitized_qs,
         "user_answers": {},
+        "marked_for_review": [],
         "current_index": 0,
         "duration_seconds": dur,
         "start_time": now,
@@ -217,23 +218,25 @@ def sync_mock_test_progress(
     user_answers: Dict[str, Any],
     current_index: int,
     is_evaluator: bool = False,
+    marked_for_review: Optional[List[str]] = None,
 ) -> bool:
-    """Persists temporary selected answers and current question index server-side without altering timer deadlines."""
+    """Persists temporary selected answers, review flags, and current question index server-side without altering timer deadlines."""
     if is_evaluator or not attempt_id:
         return True
     col = get_mock_tests_collection()
     if col is None:
         return False
     try:
+        update_fields: Dict[str, Any] = {
+            "user_answers": dict(user_answers or {}),
+            "current_index": int(current_index),
+            "updated_at": datetime.now(timezone.utc),
+        }
+        if marked_for_review is not None:
+            update_fields["marked_for_review"] = list(marked_for_review)
         col.update_one(
             {"attempt_id": attempt_id, "is_submitted": False},
-            {
-                "$set": {
-                    "user_answers": dict(user_answers or {}),
-                    "current_index": int(current_index),
-                    "updated_at": datetime.now(timezone.utc),
-                }
-            },
+            {"$set": update_fields},
         )
         return True
     except PyMongoError:

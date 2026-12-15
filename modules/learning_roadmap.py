@@ -130,7 +130,7 @@ def build_roadmap_for_assessment(assessment_doc, target_role="Software Engineer"
 def _render_domain_roadmap(current_student: dict, active_cat: str, active_field: str):
     """Generates and persists a field-specific preparation roadmap for any non-technical career field."""
     st.title(f"🛣️ Personalized Roadmap: {active_field}")
-    st.write(f"Structured preparation plan across all **{active_field}** ({active_cat}) interview areas, synchronized with MongoDB.")
+    st.write(f"Structured preparation plan across all **{active_field}** ({active_cat}) interview areas, synchronized with Secure Storage.")
 
     roadmaps_col = get_roadmaps_collection()
     if roadmaps_col is None:
@@ -216,9 +216,9 @@ def _render_domain_roadmap(current_student: dict, active_cat: str, active_field:
                     for c in t.get("concepts", []):
                         st.markdown(f"- {c}")
                     st.markdown(f"**Mock Interview Task:** {t.get('interview_task')}")
-                    if st.button(f"🎯 Practice {subj_name} in MongoDB", key=f"dom_prac_{active_field}_{idx}"):
+                    if st.button(f"🎯 Practice {subj_name}", key=f"dom_prac_{active_field}_{idx}"):
                         st.session_state.preselected_practice_subject = subj_name
-                        st.session_state.current_page = "Interview Question Generator"
+                        st.session_state.current_page = "Practice Questions"
                         st.rerun()
             st.write("---")
 
@@ -229,7 +229,7 @@ def _render_domain_roadmap(current_student: dict, active_cat: str, active_field:
             {"_id": existing_rm["_id"]},
             {"$set": {"tasks": tasks, "completion_percentage": new_pct, "updated_at": datetime.now(timezone.utc)}},
         )
-        st.success("✅ Roadmap progress saved to Real MongoDB!")
+        st.success("✅ Roadmap progress saved successfully!")
         st.rerun()
 
 
@@ -272,10 +272,7 @@ def render_learning_roadmap_page():
         )
 
         if not latest_assessment:
-            st.info("ℹ️ Practice tests help build your personalized study plan. Start a practice session to get tailored next steps.")
-            if st.button("Go to Practice Tests"):
-                st.session_state.current_page = "Interview Question Generator"
-                st.rerun()
+            _render_domain_roadmap(current_student, active_cat or "Technical and IT", active_field or "Software Developer")
             return
 
         assessment_id = latest_assessment["_id"]
@@ -324,7 +321,7 @@ def render_learning_roadmap_page():
         return
 
     st.subheader("📚 Targeted Study Tracks")
-    st.caption("Check the box when you have completed a topic's study plan to save your progress in MongoDB.")
+    st.caption("Check the box when you have completed a topic's study plan to save your progress.")
 
     updated = False
     for idx, t in enumerate(tasks):
@@ -370,8 +367,8 @@ def render_learning_roadmap_page():
                     st.markdown(f"**Mock Interview Task:** {t.get('interview_task')}")
                     
                     st.write("")
-                    if st.button(f"🎯 Practice {topic_name} Questions in MongoDB", key=f"btn_practice_{idx}_{topic_name}"):
-                        st.session_state.current_page = "Interview Question Generator"
+                    if st.button(f"🎯 Practice {topic_name} Questions", key=f"btn_practice_{idx}_{topic_name}"):
+                        st.session_state.current_page = "Practice Questions"
                         st.rerun()
 
             st.write("---")
@@ -383,7 +380,7 @@ def render_learning_roadmap_page():
         if eval_mode and eval_store:
             eval_store["roadmap"]["tasks"] = tasks
             eval_store["roadmap"]["completion_percentage"] = new_pct
-            st.toast(f"Evaluator session progress updated: {new_pct}% (MongoDB untouched)")
+            st.toast(f"Evaluator session progress updated: {new_pct}% (production records untouched)")
         elif roadmaps_col is not None:
             roadmaps_col.update_one(
                 {"_id": existing_roadmap["_id"]},

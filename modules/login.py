@@ -31,8 +31,8 @@ def _render_evaluator_cards():
     st.info(
         "**For College Professors, Project Evaluators & Reviewers:** Launch an isolated evaluation session "
         "using predefined sample candidate profiles. Inspect skill assessments, strong/weak topic diagnostics, "
-        "personalized learning roadmaps, live Decision Tree ML predictions, Matplotlib visualizations, and real MongoDB "
-        "interview questions **without modifying or creating any student records in MongoDB**."
+        "personalized learning roadmaps, live Decision Tree ML predictions, visualizations, and Question Bank "
+        "interview questions **without modifying or creating any student records in the database**."
     )
 
     profiles = get_evaluator_profiles()
@@ -60,14 +60,14 @@ def _render_evaluator_cards():
                         set_evaluator_session(arch_key, bundle["student_doc"], bundle["eval_store"])
                         from modules.computation_engine import compute_entire_program
                         st.session_state.system_computation = compute_entire_program(bundle["student_doc"]["_id"])
-                        st.session_state.current_page = "Home Dashboard"
+                        st.session_state.current_page = "Home"
                     st.success(f"🎓 Evaluator session started for {prof['name']}!")
                     st.rerun()
 
     st.write("---")
     st.caption(
         "🛡️ **Data Safety Guarantee:** Evaluator Testing Mode keeps all sample assessments, ML predictions, and "
-        "roadmaps completely isolated from production MongoDB student accounts (`students` collection is never modified)."
+        "roadmaps completely isolated from production student accounts."
     )
 
 
@@ -198,14 +198,8 @@ def render_login_page():
                                 # Create secure session token and manage Remember Me persistence
                                 session_token = create_user_session(student_doc, remember_me=remember_me)
                                 set_active_session_token(session_token)
-                                if remember_me:
-                                    try:
-                                        st.query_params["session_token"] = session_token
-                                    except Exception:
-                                        pass
-
                                 set_current_student(student_doc)
-                                st.session_state.current_page = "Home Dashboard"
+                                st.session_state.current_page = "Home"
                                 
                                 # Run system-wide computation for the authenticated student
                                 try:
@@ -287,14 +281,9 @@ def render_login_page():
                             # Automatically log user in and redirect to Home Dashboard for field selection
                             session_token = create_user_session(student_doc, remember_me=True)
                             set_active_session_token(session_token)
-                            try:
-                                st.query_params["session_token"] = session_token
-                            except Exception:
-                                pass
-
                             set_current_student(student_doc)
                             st.session_state.show_field_selector = True
-                            st.session_state.current_page = "Home Dashboard"
+                            st.session_state.current_page = "Home"
 
                             st.success(f"🎉 Account created! Welcome, {student_doc.get('name')}. Choose your interview field next...")
                             st.rerun()
@@ -314,8 +303,7 @@ def render_login_page():
             with st.form("admin_login_form", clear_on_submit=False):
                 admin_email = st.text_input(
                     "Administrator Email",
-                    value="admin@interviewprep.com",
-                    placeholder="admin@interviewprep.com",
+                    placeholder="admin@yourdomain.com",
                     key="admin_email_input"
                 )
                 admin_password = st.text_input(

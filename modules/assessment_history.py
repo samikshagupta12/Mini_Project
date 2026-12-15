@@ -17,25 +17,58 @@ def render_assessment_history_page():
     eval_mode = is_evaluator_mode()
     eval_store = get_evaluator_store()
 
+    from database.question_service import get_student_practice_history
+    from utils.session_manager import get_active_career_field
+
+    _, active_field = get_active_career_field()
+
     if eval_mode and eval_store:
+        practice_hist = eval_store.get("practice_sessions", [])
         history = eval_store.get("assessments", [])
     else:
+        student_id = to_object_id(current_student.get("_id"))
+        practice_hist = get_student_practice_history(student_id, limit=50)
         assessments_col = get_assessments_collection()
         if assessments_col is None:
             st.error("Database connection unavailable.")
             return
-
-        student_id = to_object_id(current_student.get("_id"))
         history = list(assessments_col.find({"student_id": student_id}).sort("created_at", -1))
 
-    if not history:
-        st.info("ℹ️ No assessment records found yet. Complete practice tests to track your preparation history.")
-        if st.button("Go to Practice Tests"):
-            st.session_state.current_page = "Interview Question Generator"
+    if not practice_hist and not history:
+        st.info("ℹ️ No test attempts recorded yet. Complete a practice session to track your history.")
+        if st.button("Go to Practice Questions"):
+            st.session_state.current_page = "Practice Questions"
             st.rerun()
         return
 
-    st.subheader(f"Total Assessments Completed: {len(history)}")
+    if practice_hist:
+        st.subheader(f"📝 Completed Practice Sessions ({len(practice_hist)})")
+        p_rows = []
+        for idx, s in enumerate(practice_hist):
+            dt = s.get("created_at")
+            date_str = dt.strftime("%Y-%m-%d %H:%M UTC") if hasattr(dt, "strftime") else str(dt)[:19]
+            p_rows.append({
+                "Session #": len(practice_hist) - idx,
+                "Date": date_str,
+                "Career Field": s.get("specific_field") or active_field or "General",
+                "Subject": s.get("subject", "General"),
+                "Difficulty": s.get("difficulty", "Mixed"),
+                "Attempted": f"{s.get('attempted_count', s.get('total_questions', 0))}/{s.get('total_questions', 0)}",
+                "Correct": s.get("correct_count", 0),
+                "Accuracy": f"{s.get('percentage', 0)}%",
+                "Time Taken": f"{s.get('total_time_seconds', 0)}s",
+            })
+        st.dataframe(pd.DataFrame(p_rows), use_container_width=True, hide_index=True)
+
+    if not history:
+        st.write("")
+        if st.button("🎯 Start New Practice Test"):
+            st.session_state.current_page = "Practice Questions"
+            st.rerun()
+        return
+
+    st.divider()
+    st.subheader(f"📋 Technical Skill Snapshots ({len(history)})")
 
     # Summary table
     table_data = []
@@ -86,6 +119,6 @@ def render_assessment_history_page():
 
     st.write("")
     if st.button("🎯 Start New Practice Test"):
-        st.session_state.current_page = "Interview Question Generator"
+        st.session_state.current_page = "Practice Questions"
         st.rerun()
 

@@ -101,7 +101,7 @@ def render_admin_questions_page():
         with st.container():
             st.markdown("#### 🔐 Administrator Sign In")
             with st.form("admin_login_auth_form"):
-                admin_email = st.text_input("Administrator Email", value="admin@interviewprep.com")
+                admin_email = st.text_input("Administrator Email", placeholder="admin@yourdomain.com")
                 admin_password = st.text_input("Administrator Password", type="password")
                 submit_btn = st.form_submit_button("🛡️ Authenticate Administrator", use_container_width=True)
 
@@ -115,7 +115,7 @@ def render_admin_questions_page():
                     else:
                         st.error(f"Authentication failed: {msg}")
 
-        st.info("💡 Default credentials: `admin@interviewprep.com` / `admin123` (configured in `.env`).")
+        st.info("💡 Sign in using the administrator credentials configured via environment variables (`ADMIN_EMAIL` / `ADMIN_PASSWORD`).")
         return
 
     # ----------------- 2. AUTHENTICATED ADMINISTRATOR WORKSPACE -----------------

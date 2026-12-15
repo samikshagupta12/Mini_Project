@@ -1,14 +1,14 @@
 <div align="center">
 
 # 🎓 AI INTERVIEW PREPARATION SYSTEM
-### *A Multi-Domain Platform for Interview Practice, Verified Official Previous Year Questions (PYQs), Personalized Roadmaps, and Readiness Evaluation Powered by Real MongoDB*
+### *A Multi-Domain Platform for Interview Practice, Verified Official Previous Year Questions (PYQs), Personalized Roadmaps, and Readiness Evaluation*
 
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.13-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.30+-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://streamlit.io/)
 [![Scikit-Learn](https://img.shields.io/badge/scikit--learn-Decision%20Trees-F7931E?style=for-the-badge&logo=scikit-learn&logoColor=white)](https://scikit-learn.org/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-Real%20MongoDB%20%26%20Atlas-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
-[![Tests: Pytest](https://img.shields.io/badge/Tests-130%20Passed-brightgreen?style=for-the-badge&logo=pytest&logoColor=white)](https://pytest.org/)
+[![Tests: Pytest](https://img.shields.io/badge/Tests-144%20Passed-brightgreen?style=for-the-badge&logo=pytest&logoColor=white)](https://pytest.org/)
 
 </div>
 
@@ -44,26 +44,25 @@
 
 ## 1. Executive Summary
 
-The **AI INTERVIEW PREPARATION SYSTEM** is a multi-domain interview preparation platform built with Python, Streamlit, PyMongo, Real MongoDB, Pandas, Matplotlib, and Scikit-learn. It supports structured career preparation across **8 career categories and 50+ career fields** (Technical & IT, Government & Civil Services, Engineering, Medical & Healthcare, Teaching & Education, Management & Business, Law & Judiciary, and Other Professional Fields).
+The **AI INTERVIEW PREPARATION SYSTEM** is a multi-domain interview preparation platform built with Python, Streamlit, Pandas, Matplotlib, Scikit-learn, and a persistent Question Bank Database. It supports structured career preparation across **8 career categories and 50+ career fields** (Technical & IT, Government & Civil Services, Engineering, Medical & Healthcare, Teaching & Education, Management & Business, Law & Judiciary, and Other Professional Fields).
 
-Instead of relying on static JSON files or hardcoded demo data, all interview questions, **Original Previous Year Questions (PYQs)**, student accounts, timed mock test states, and practice histories are stored permanently in **Real MongoDB** (`6,658` stored questions across `interview_questions` and `pyq_questions`). Students practice in a distraction-free, **Testbook-style timed mock test interface** with answers hidden until submission, review official PYQs preserving `MCQ`, `MSQ`, `NAT`, and `Descriptive` formats, track simplified readiness progress, and follow personalized learning roadmaps.
+Instead of relying on static JSON files or hardcoded demo data, all interview questions, **Original Previous Year Questions (PYQs)**, student accounts, timed mock test states, and practice histories are stored permanently in the centralized **Question Bank Database** (`6,698` stored questions across `interview_questions` and `pyq_questions`). Students practice in a distraction-free, **Testbook-style timed mock test interface** with answers hidden until submission and safe Exit Without Saving confirmation, review official PYQs preserving `MCQ`, `MSQ`, `NAT`, and `Descriptive` formats, track simplified readiness progress, and follow personalized learning roadmaps.
 
 ---
 
 ## 2. Problem Statement & Academic Objectives
 
 ### The Problem
-- **Cognitive Overload:** Students lack clear visibility into which foundational subjects (e.g., Operating Systems, DBMS, Networking) hinder their interview success compared to algorithmic problem-solving.
-- **Static Advice:** Most interview repositories present monolithic question lists without adapting to the candidate's target job role or current competence.
-- **Subjective Readiness:** Candidates guess whether they are ready for technical interviews, leading to premature rejections or interview anxiety.
+- **Unstructured Interview Preparation:** Aspirants across technical, government, civil services, engineering, medical, education, management, and law domains often lack field-specific practice repositories backed by authentic sources.
+- **Premature Answer Exposure:** Many practice tools reveal answers or labels immediately, preventing realistic mock-exam simulation.
+- **Unverified Question Mixing:** Simulated practice items and official Previous Year Questions (PYQs) are frequently mixed together without format fidelity or source attribution.
 
-### Core Academic Objectives
-1. **Multi-Discipline Assessment:** Evaluate students across 10 foundational computer science topics on a normalized 0–100 scale.
-2. **Empirical Topic Diagnosis:** Categorize competencies into **Strong** ($\ge 80\%$), **Moderate** ($50\%\text{--}79\%$), and **Weak** ($< 50\%$) using configurable classification thresholds.
-3. **Machine Learning-Driven Readiness Prediction:** Deploy a supervised **Decision Tree Classifier** that outputs a classified readiness tier, confidence score, and feature importance explanations.
-4. **Targeted Roadmapping:** Synthesize identified weak areas into step-by-step learning roadmaps with hands-on coding tasks, mini-projects, and persistent progress tracking.
-5. **Robust Database Architecture:** Transition entirely away from flat-file storage to an indexed **MongoDB** document database.
-6. **Academic Rigor & Transparency:** Explicitly document all synthetic training assumptions, avoiding black-box claims or fabricated metrics.
+### Core Platform Objectives
+1. **Multi-Domain Preparation:** Organize structured practice across **8 career categories and 50+ career fields**, allowing candidates to select and switch their active interview field after sign-in.
+2. **Timed Mock Testing & Original PYQs:** Deliver Testbook-style timed mock exams (`MCQ`, `Subjective`) and official verified PYQs (`MCQ`, `MSQ`, `NAT`, `Descriptive`) with answers hidden until submission.
+3. **Practice-Grounded Readiness & Roadmapping:** Compute beginner-friendly preparation stages (`Just Started` through `Well Prepared`), actionable next steps, and interactive learning roadmaps directly from real practice history, while preserving Scikit-learn Decision Tree evaluation strictly for Technical & IT profiles.
+4. **Scalable Real MongoDB Architecture:** Connect permitted external APIs, JSON-LD quiz repositories, and official exam PDFs into an indexed **MongoDB** database with duplicate fingerprinting and admin verification.
+5. **Academic Rigor & Transparency:** Explicitly distinguish official PYQs from practice/AI-generated questions and document synthetic ML training assumptions.
 
 ---
 
@@ -124,33 +123,34 @@ Instead of relying on static JSON files or hardcoded demo data, all interview qu
 | **Authentication** | bcrypt, hashlib | `^4.0.0` / Stdlib | Salted PBKDF2 / bcrypt secure password hashing & timing-safe verification |
 | **Configuration** | python-dotenv | `^1.0.0` | Secure environment variable parsing from `.env` files |
 | **Document Parsing** | pypdf, beautifulsoup4 | `^4.0` / `^4.12` | Official exam PDF/key extraction and HTML Quiz JSON-LD parsing |
-| **Testing Framework** | Pytest | `^7.4.0` / `9.x` | Automated test suite (**130 passing unit & live Real MongoDB tests**) |
+| **Testing Framework** | Pytest | `^7.4.0` / `9.x` | Automated test suite (**144 passing unit & live integration tests**) |
 
 ---
 
 ## 5. Application Modules & User Interface
 
 The platform features an adaptive, role-aware sidebar navigation structure designed to prevent cognitive clutter and strictly protect student privacy:
-- **Unauthenticated View:** Shows a clean **Secure Student Portal** sidebar (`Not Logged In`) with Sign In, Registration (no interview field required at signup), 1-Click Evaluator Access, and a separate Administrator Access Portal without exposing internal database details.
-- **Student Workspace:** Clean section switcher (`Core Hub`, `Practice & Roadmap`, `Progress & Analytics`, `All Modules`) featuring 8 student-friendly modules (**Home Dashboard**, **Student Profile**, **Interview Question Generator**, **Previous Year Questions (PYQs)**, **Personalized Learning Roadmap**, **Interview Readiness Prediction**, **Performance Analytics**, and **Assessment History**).
-- **Administrator Hub:** Password-protected console for multi-domain question curation, source health probing, sync execution, official PYQ paper imports, verification queues, and DB connection switching.
+- **Unauthenticated View:** Shows a clean **Secure Student Portal** sidebar (`Not Logged In`) with Sign In, Registration (no interview field required at signup), 1-Click Evaluator Access, and a separate Administrator Access Portal without exposing internal database details or URL session tokens.
+- **Student Workspace:** Clean 6-item sidebar navigation (**Home**, **Practice Questions**, **Previous Year Questions**, **Learning Roadmap**, **Progress and History**, and **Profile**) with user-friendly Question Bank wording throughout every student page.
+- **Administrator Hub:** Password-protected console (configured strictly via `.env` `ADMIN_EMAIL` / `ADMIN_PASSWORD` with fail-closed authentication) for multi-domain question curation, source health probing, sync execution, official PYQ paper imports, verification queues, and DB connection switching.
 
 1. **🏠 Multi-Domain Home Dashboard (`modules/home_dashboard.py`):**
-   - Clean card-based selection across **8 career categories & 50+ career fields** persisted per student in Real MongoDB, with one-click switching at any time.
-   - Displays live MongoDB question counts per preparation area (sharing core `Technical and IT` subjects cleanly across developer roles while keeping non-technical domains strictly isolated).
+   - Clean card-based selection across **8 career categories & 50+ career fields** persisted per student account, with an easy **Change Interview Field** action at any time.
+   - Displays live Available Questions counts, Recent Practice Activity, Overall Accuracy, and quick actions (**Start Practice**, **Previous Year Questions**, **View Progress**, **Learning Roadmap**).
 
-2. **🎯 Testbook-Style Question Practice Runner (`modules/question_generator.py`, `services/mock_test_engine.py`):**
-   - Clean mock test interface showing only the question number and prompt during an active test—all metadata tags, source labels, answers, and explanations remain hidden until final submission.
-   - Server-side persistent countdown timer (`active_mock_tests` collection) with 5-minute warning, 1-minute alert, confirmation popup, auto-submission on expiry, and post-submission mistake review.
-   - Strictly separates student practice from backend ingestion (no student-facing online fetch buttons).
+2. **🎯 Testbook-Style Question Practice Runner (`modules/question_generator.py`, `services/mock_test_engine.py`, `services/question_retrieval_service.py`):**
+   - Clean mock test configuration with sensible defaults, collapsed optional topic/advanced filters, and **DB-first + controlled multi-subject / multi-difficulty online fallback** (`retrieve_with_online_fallback()`) that skips unnecessary online calls when sufficient matching questions exist.
+   - Clean exam interface showing only the question number and prompt during an active test—all metadata tags, source labels, answers, and explanations remain hidden until final submission.
+   - Server-side persistent countdown timer (`active_mock_tests` collection) with **Mark for Review** toggle & color-coded palette, 5-minute warning, 1-minute alert, confirmation popup before submission, automatic submission on expiry, confirmation-gated **Exit Without Saving** cleanup, and post-submission mistake review.
 
 3. **📜 Original Previous Year Questions (`modules/pyq_practice.py`, `services/pyq_service.py`):**
    - Dedicated repository (`pyq_questions`) storing **846 verified Original IIT GATE (2023–2025)** papers with official answer keys.
-   - Preserves authentic formats (`MCQ`, `MSQ`, `NAT`, `Descriptive`, `Essay`, `Case Study`) without converting subjective/MSQ/NAT items into artificial 4-option MCQs, supports per-student MongoDB bookmarks (`pyq_bookmarks`), timed mode, and separated `ORIGINAL PYQ` / `VERIFIED ANSWER` labels.
+   - Simple 4-filter bar (**Examination**, **Year**, **Subject**, **Question Format**), authentic format preservation (`MCQ`, `MSQ`, `NAT`, `Descriptive`, `Essay`, `Case Study`), per-student bookmarks (`pyq_bookmarks`), timed mode, and clear separation between `ORIGINAL PYQ` / `VERIFIED ANSWER (Official Key)` and `AI EXPLANATION`.
 
-4. **📊 Simplified Preparation Progress & Roadmap (`modules/readiness_prediction.py`, `modules/learning_roadmap.py`, `modules/analytics.py`):**
-   - Student-friendly **"Your Interview Preparation Progress"** dashboard showing Overall Preparation Progress, Practice Accuracy, Topics Covered, Sessions Completed, and Recommended Next Steps.
-   - Preserves Scikit-learn Decision Tree evaluation strictly for Technical & IT domains without applying misleading technical ML predictions to non-technical careers.
+4. **📊 Preparation Progress, Analytics & Roadmap (`modules/readiness_prediction.py`, `modules/learning_roadmap.py`, `modules/analytics.py`, `modules/assessment_history.py`):**
+   - Combined cleanly inside **Progress and History** tabs (`Preparation Progress`, `Performance Analytics`, `Assessment History`) alongside interactive **Learning Roadmap** tracking.
+   - Student-friendly **"Your Interview Preparation Progress"** view showing Overall Preparation Progress, Practice Accuracy, Topics Covered, Practice Sessions Completed, 5 stage labels (`Just Started`, `Learning`, `Making Progress`, `Almost Ready`, `Well Prepared`), and practice-grounded **Recommended Next Steps**.
+   - Preserves Scikit-learn Decision Tree evaluation strictly for Technical & IT profiles when technical score records exist.
 
 5. **🛡️ Question Bank Admin & Monitoring (`modules/admin_questions.py`):**
    - Displays live combined MongoDB totals (`interview_questions` + `pyq_questions`), Objective vs Subjective split, Verified PYQs, AI-generated practice count, duplicates skipped, failed jobs, per-field/subject/topic/difficulty/format breakdowns, source health table (`Sync Sources Now`, `Full Multi-Source Expansion`, `Probe All Connections`, `Retry Failed`), Verification Queue, and Official PYQ import history.
@@ -159,8 +159,13 @@ The platform features an adaptive, role-aware sidebar navigation structure desig
 
 ## 6. Machine Learning Pipeline
 
+### Current Application Integration (`modules/readiness_prediction.py`, `ml/predict.py`)
+In the current multi-domain student workflow, **Interview Readiness Prediction** prioritizes real practice performance stored in the database via `compute_simple_readiness_stage(...)` (weighted `50%` practice accuracy, `30%` subject/topic coverage, `20%` session consistency across 5 stages: `Just Started`, `Learning`, `Making Progress`, `Almost Ready`, `Well Prepared`).
+
+The trained Scikit-learn `DecisionTreeClassifier` (`ml/predict.py`, with pure-Python CART fallback in `ml/compat.py`) runs exclusively for **Technical & IT** career profiles (`is_technical_ml_field`) when 10-topic technical score records exist (such as in 1-Click Evaluator Testing Mode via `utils/evaluator_mode.py` or historical technical score snapshots), ensuring non-technical careers (`UPSC`, `Engineering`, `Medical`, `Law`, etc.) are never evaluated using technical software criteria.
+
 ### Model Architecture & Hyperparameters
-The interview readiness engine utilizes the **Classification and Regression Trees (CART)** implementation in `sklearn.tree.DecisionTreeClassifier`:
+When active for Technical & IT evaluation, the engine uses the **Classification and Regression Trees (CART)** implementation in `sklearn.tree.DecisionTreeClassifier`:
 
 ```python
 DecisionTreeClassifier(
@@ -194,7 +199,7 @@ To satisfy academic project evaluation without exposing private student records,
   * Candidates with $\bar{s} < 50\%$ or foundational scores in DSA $< 42\%$ and Problem-Solving $< 42\%$ are labeled **Beginner / Needs Improvement**.
   * All remaining candidates are labeled **Intermediate / Partially Ready**.
 - **Label Noise:** 3% randomized label noise is injected to simulate human interviewer borderline variance and prevent artificial 100% test accuracy.
-- **Strict Data Isolation:** Generated synthetic observations are exported directly to `models/synthetic_training_dataset.csv`. Synthetic training records are **never** commingled or saved into MongoDB student assessment collections (`students`, `assessments`). MongoDB stores exclusively authentic, student-submitted data.
+- **Strict Data Isolation:** Generated synthetic observations are exported directly to `models/synthetic_training_dataset.csv`. Synthetic training records are **never** commingled or saved into MongoDB student collections (`students`, `practice_sessions`). MongoDB stores exclusively authentic user data.
 
 ### Model Evaluation: Holdout Testing & 5-Fold Cross-Validation
 To guarantee statistical rigor beyond a single train/test split, the Decision Tree Classifier is evaluated using both an 80/20 stratified holdout partition (160 test instances) and **5-Fold Stratified Cross-Validation** across the entire dataset:
@@ -234,27 +239,21 @@ Interview Ready       0              4               37
 
 ### Academic Demonstration Disclaimer & Ethical AI Guidance
 > **Academic Transparency Notice & Confidence Reframing:**  
-> The Decision Tree Classifier deployed in this platform is an **academic demonstration prototype** trained on synthetic pedagogical rules.  
+> The Decision Tree Classifier deployed in this platform is an **academic demonstration prototype** trained on synthetic pedagogical rules for Technical & IT score profiles.  
 > 
 > **Important Distinction: Model Confidence vs. Hiring Probability:**  
-> The prediction confidence score ($C\%$) reflects the classifier's internal mathematical alignment with the student's corresponding readiness archetype. **It does NOT represent a real-world probability of being hired or receiving a commercial job offer.** Live technical interviews involve qualitative dimensions including behavioral communication, whiteboard problem breakdown, team dynamic fit, and fluctuating organizational hiring bars.
-
-### Voluntary, Anonymized Research Data Collection
-To establish an empirical foundation for future supervised model retraining without compromising candidate privacy:
-- Students can optionally consent via a checkbox (`[x] Contribute Anonymized Research Data`) during skill assessment submission.
-- Consented records are de-identified (all names, emails, student IDs, and IP addresses are completely stripped) and stored in MongoDB's `anonymized_research_data` collection.
-- Students can also submit voluntary post-interview outcomes (e.g. *Cleared Technical Round*, *Received Offer*, *Identified Specific Skill Gaps*) through the readiness interface, linking real-world ground truth to anonymized skill profiles for iterative machine learning research.
+> The prediction confidence score ($C\%$) reflects the classifier's internal mathematical alignment with the corresponding readiness archetype. **It does NOT represent a real-world probability of being hired or receiving a commercial job offer.** Live technical interviews involve qualitative dimensions including behavioral communication, whiteboard problem breakdown, team dynamic fit, and fluctuating organizational hiring bars.
 
 ---
 
 ## 7. Database Architecture & MongoDB Schema
 
-The system utilizes MongoDB as its primary persistence engine. Database connection settings are loaded through `.env` (`MONGODB_URI` and `MONGODB_DATABASE`).
+The system utilizes Real MongoDB (`mongodb://localhost:27017` or MongoDB Atlas, database `ai_interview_system`) as its primary persistence engine via `database/connection.py` and `database/collections.py`.
 
-### Collection Specifications
+### Primary Collection Specifications
 
 #### 1. `students` Collection
-Stores student identity and technical profile attributes.
+Stores student identity, authentication hashes, and persisted career field selection.
 ```json
 {
   "_id": {"$oid": "671e2a1b9f1d2e0012a4b891"},
@@ -262,181 +261,71 @@ Stores student identity and technical profile attributes.
   "email": "jane.doe@university.edu",
   "education": "B.Tech / B.E. (Computer Science / IT)",
   "course": "Computer Science and Engineering",
-  "target_role": "Software Engineer",
-  "experience_level": "Student / College Fresher",
+  "selected_category": "Technical and IT",
+  "selected_field": "Software Developer",
+  "target_role": "Software Developer",
   "preferred_language": "Python",
   "created_at": {"$date": "2026-10-27T10:00:00.000Z"},
   "updated_at": {"$date": "2026-10-27T10:00:00.000Z"}
 }
 ```
 
-#### 2. `assessments` Collection
-Stores historical skill assessment attempts.
+#### 2. `interview_questions` Collection
+Stores curated, online-collected, and AI-labelled practice questions (`5,852` active records across all 8 career categories).
 ```json
 {
-  "_id": {"$oid": "671e2a3c9f1d2e0012a4b892"},
-  "student_id": {"$oid": "671e2a1b9f1d2e0012a4b891"},
-  "student_email": "jane.doe@university.edu",
-  "topic_scores": {
-    "Python Programming": 88.0,
-    "Data Structures and Algorithms": 85.0,
-    "Object-Oriented Programming": 90.0,
-    "Database Management Systems": 82.0,
-    "SQL and MongoDB": 84.0,
-    "Operating Systems": 80.0,
-    "Computer Networks": 78.0,
-    "Machine Learning": 86.0,
-    "Data Analysis": 88.0,
-    "Problem-Solving Skills": 90.0
-  },
-  "average_score": 85.1,
-  "strong_topics": ["Python Programming", "Data Structures and Algorithms", "..."],
-  "moderate_topics": ["Computer Networks"],
-  "weak_topics": [],
-  "created_at": {"$date": "2026-10-27T10:05:00.000Z"}
-}
-```
-
-#### 3. `interview_questions` Collection
-Stores the complete, centralized technical question bank.
-```json
-{
-  "_id": {"$oid": "671e2a5f9f1d2e0012a4b893"},
-  "question_id": "DSA-002",
-  "subject": "Data Structures and Algorithms",
-  "topic": "Linked Lists",
-  "subtopic": "Floyd Cycle Detection",
+  "question_id": "AI-SQL-004",
+  "field_category": "Technical and IT",
+  "specific_field": "Software Developer",
+  "subject": "SQL",
+  "topic": "Joins",
   "difficulty": "Intermediate",
-  "question_type": "Coding",
-  "target_role": "Software Engineer",
-  "question": "Implement an algorithm to detect a cycle in a singly linked list and return the node where the cycle begins.",
-  "options": [],
-  "correct_answer": "Use Floyd's Cycle-Finding Algorithm (Tortoise and Hare with 2 pointers)...",
-  "explanation": "Traverse list with slow and fast pointers. When they meet, reset slow to head...",
-  "sample_code": "def detect_cycle(head):\n    slow = fast = head\n    while fast and fast.next:\n        slow = slow.next\n        fast = fast.next.next\n        if slow == fast:\n            slow = head\n            while slow != fast:\n                slow = slow.next\n                fast = fast.next\n            return slow\n    return None",
-  "expected_output": "ListNode instance representing cycle origin or None",
-  "tags": ["dsa", "linked-lists", "cycle-detection", "two-pointers"],
-  "marks": 5,
-  "estimated_time": 10,
-  "created_at": {"$date": "2026-10-27T09:00:00.000Z"},
-  "updated_at": {"$date": "2026-10-27T09:00:00.000Z"},
+  "question_type": "Multiple Choice Questions (MCQ)",
+  "question": "What does a LEFT JOIN return when a row in the left table has no matching key in the right table?",
+  "options": {"A": "...", "B": "...", "C": "...", "D": "..."},
+  "correct_answer": "C",
+  "explanation": "LEFT OUTER JOIN preserves every row from the left table and fills unmatched right columns with NULL.",
+  "source_name": "AI Practice Generator (Independently Generated)",
+  "source_type": "AI_Generated_Practice",
+  "is_ai_generated": true,
+  "is_original_pyq": false,
+  "verification_status": "Approved",
   "is_active": true
 }
 ```
 
-#### 4. `readiness_predictions` Collection
-Logs ML inference predictions with confidence levels.
-```json
-{
-  "_id": {"$oid": "671e2a7b9f1d2e0012a4b894"},
-  "student_id": {"$oid": "671e2a1b9f1d2e0012a4b891"},
-  "assessment_id": {"$oid": "671e2a3c9f1d2e0012a4b892"},
-  "predicted_readiness": "Interview Ready",
-  "confidence": 98.2,
-  "probabilities": {
-    "Beginner / Needs Improvement": 0.0,
-    "Intermediate / Partially Ready": 1.8,
-    "Interview Ready": 98.2
-  },
-  "overall_average": 85.1,
-  "model_version": "DecisionTree-v1.0",
-  "created_at": {"$date": "2026-10-27T10:05:02.000Z"}
-}
-```
+#### 3. `pyq_questions`, `pyq_import_jobs` & `pyq_bookmarks` Collections
+Stores verified **Original Previous Year Questions (`846` IIT GATE 2023–2025 questions)** separately from practice questions, preserving exact `MCQ`, `MSQ`, `NAT`, `Descriptive`, `Essay`, and `Case Study` formats, official answer keys, and student bookmarks.
 
-#### 5. `learning_roadmaps` Collection
-Stores customized learning tracks and interactive task progress.
-```json
-{
-  "_id": {"$oid": "671e2a9a9f1d2e0012a4b895"},
-  "student_id": {"$oid": "671e2a1b9f1d2e0012a4b891"},
-  "assessment_id": {"$oid": "671e2a3c9f1d2e0012a4b892"},
-  "target_role": "Software Engineer",
-  "tasks": [
-    {
-      "topic": "Computer Networks",
-      "current_score": 78.0,
-      "priority": "Medium (Reinforcement)",
-      "duration": "10 Days",
-      "concepts": ["TCP Handshake", "DNS Lifecycle", "TLS 1.3"],
-      "exercises": ["Packet analysis with Wireshark"],
-      "project": "Custom HTTP client socket",
-      "interview_task": "Walk through typing a URL in a browser",
-      "completed": true
-    }
-  ],
-  "completion_percentage": 100.0,
-  "created_at": {"$date": "2026-10-27T10:05:05.000Z"},
-  "updated_at": {"$date": "2026-10-27T10:15:00.000Z"}
-}
-```
+#### 4. `active_mock_tests` Collection
+Persists ongoing Testbook-style timed mock attempts (`start_time`, `end_time`, `duration_seconds`, temporary answers, `current_index`, and single-submission lock) and cleanly removes discarded attempts when **Exit Without Saving** is confirmed.
 
-#### 6. `practice_sessions` Collection
-Stores student interactive practice test attempts, answer selections, scores, and accuracy in Real MongoDB.
-```json
-{
-  "_id": {"$oid": "671e2abb9f1d2e0012a4b896"},
-  "student_id": "671e2a1b9f1d2e0012a4b891",
-  "student_email": "jane.doe@university.edu",
-  "subject": "Python",
-  "topic": "Functions",
-  "difficulty": "Beginner",
-  "question_type": "MCQ",
-  "total_questions": 5,
-  "correct_count": 4,
-  "score": 80.0,
-  "attempts": [
-    {
-      "question_id": "PY-BEG-MCQ-001",
-      "question": "What is the return type of the function `id()` in Python?",
-      "options": ["str", "int", "float", "bool"],
-      "correct_answer": "int",
-      "student_answer": "int",
-      "is_correct": true,
-      "explanation": "The `id()` function returns the identity (unique memory address integer) of an object."
-    }
-  ],
-  "completed_at": {"$date": "2026-10-27T10:20:00.000Z"}
-}
-```
+#### 5. `practice_sessions` Collection
+Stores completed student practice attempts, per-question reviews, subject/topic accuracy, and timing analytics in Real MongoDB.
+
+#### 6. `learning_roadmaps` & `readiness_predictions` Collections
+Stores interactive student roadmap task completion and cached readiness evaluation snapshots.
+
+#### 7. `question_sources`, `ingestion_jobs`, `question_categories` & `question_reviews` Collections
+Tracks the 19 registered source connectors (connection status, HTTP codes, imported counts), resumable batch/sync checkpoints, expandable career field taxonomies, and admin approval audit logs.
 
 ### Indexing Strategies
-The database layer (`database/collections.py`) automatically ensures the following high-performance MongoDB indexes upon initialization:
+The database layer (`database/collections.py`) ensures unique and compound indexes automatically:
 - `students`: Unique index on `email`.
-- `interview_questions`:
-  * Unique index on `question_id`.
-  * Single field index on `subject`.
-  * Single field index on `topic`.
-  * Single field index on `difficulty`.
-  * Single field index on `question_type`.
-  * Single field index on `target_role`.
-  * Single field index on `is_active`.
-  * Compound index on `(subject, difficulty, is_active)`.
-  * Compound index on `(subject, topic, difficulty)`.
-  * Text index on `question`, `topic`, `subtopic`, `explanation`, and `tags` for high-speed keyword search.
-- `assessments`: Compound index on `(student_id, created_at DESC)`.
-- `readiness_predictions`: Compound index on `(student_id, created_at DESC)`.
-- `learning_roadmaps`: Compound index on `(student_id, assessment_id)`.
-- `practice_sessions`:
-  * Compound index on `(student_id, created_at DESC)` and `(student_id, specific_field, created_at DESC)`.
-  * Compound index on `(student_id, subject)`.
-- `pyq_questions`, `pyq_import_jobs`, `pyq_bookmarks`:
-  * Unique `pyq_fingerprint` (`(exam_name, exam_year, paper_name, question_number, content_fingerprint)`) & unique `question_id`.
-  * Compound index on `(field_category, exam_name, exam_year DESC, question_format)` and unique `(student_id, pyq_id)` bookmarks.
-- `question_sources`, `ingestion_jobs`, `question_categories`, `question_reviews`, `active_mock_tests`:
-  * Unique `source_id`, `job_id`, `(category_name, field_name)`, `attempt_id`, and deadline/TTL indexes.
+- `interview_questions`: Unique `question_id` & `fingerprint` indexes, single and compound indexes on `(field_category, specific_field, subject, topic, difficulty, question_type, is_active)`, plus text index for keyword search.
+- `practice_sessions`: Compound indexes on `(student_id, created_at DESC)`, `(student_id, specific_field, created_at DESC)`, and `(student_id, subject)`.
+- `learning_roadmaps` & `readiness_predictions`: Student-scoped indexes (`(student_id, created_at DESC)`, `(student_id, assessment_id)`).
+- `pyq_questions`, `pyq_import_jobs`, `pyq_bookmarks`: Unique `pyq_fingerprint` (`(exam_name, exam_year, paper_name, question_number, content_fingerprint)`), unique `question_id`, `(field_category, exam_name, exam_year DESC, question_format)`, and unique `(student_id, pyq_id)` bookmarks.
+- `question_sources`, `ingestion_jobs`, `question_categories`, `question_reviews`, `active_mock_tests`, `user_sessions`: Unique keys (`source_id`, `job_id`, `(category_name, field_name)`, `attempt_id`, `session_token`) and status/deadline indexes.
 
 ### Real MongoDB Permanent Database Architecture
 
 The system operates strictly with **Real MongoDB** for permanent, durable storage:
 - **No Mock or Demo Databases:** In-memory mocks, `mongomock`, and temporary JSON question files are completely prohibited and excluded.
-- **Permanent Persistence:** All student profiles, skill assessment histories, machine learning readiness forecasts, interactive learning roadmaps, question bank records, and student practice test results persist permanently across application and server restarts.
-- **Singleton Connection Pool & Ping Verification:** A single, centralized PyMongo client is instantiated and verified using the MongoDB administrative `ping` command (`client.admin.command('ping')`) with an initial 2000ms server selection timeout.
-- **Safe Preservation of Existing Records:** The connection layer never purges or drops student profiles, assessments, or user accounts.
-- **Flexible Deployment:**
-  * **Local MongoDB Server:** Connects out of the box to `mongodb://localhost:27017` with database `ai_interview_system`.
-  * **MongoDB Atlas Cloud:** Fully supported by setting `MONGODB_URI=mongodb+srv://<user>:<password>@cluster0.mongodb.net/?retryWrites=true&w=majority` in `.env`.
-- **Server Selection & Non-Crash Resilience:** If MongoDB is temporarily unreachable during startup, the application presents an informative diagnostic screen explaining how to start the service, and provides an in-app URI configuration tool to test and update the connection string without restarting the app.
+- **Permanent Persistence:** All student profiles, practice test sessions, active timed mock attempts, verified PYQs, learning roadmaps, and question bank records persist permanently across application and server restarts.
+- **Singleton Connection Pool & Ping Verification:** A single centralized PyMongo client verifies connectivity via `client.admin.command('ping')` with a 2000ms server selection timeout.
+- **Safe Preservation of Existing Records:** The connection layer never purges or drops existing student profiles, historical records, or question documents.
+- **Flexible Deployment:** Supports both local MongoDB (`mongodb://localhost:27017`, database `ai_interview_system`) and MongoDB Atlas Cloud via `.env`.
 
 ---
 
@@ -445,11 +334,13 @@ The system operates strictly with **Real MongoDB** for permanent, durable storag
 ```
 AI_Interview/
 ├── app.py                      # Streamlit application entrypoint & role-aware routing
+├── config.py                   # Legacy configuration compatibility shim
 ├── requirements.txt            # Production dependencies (PyMongo, Streamlit, pypdf, bs4, Scikit-learn)
 ├── README.md                   # Complete architectural, operational, and database documentation
 ├── .env.example                # Environment variable configuration template
 ├── .env                        # Active environment configuration (excluded from Git)
 ├── .gitignore                  # Git tracking exclusion rules
+├── run.bat / setup.bat         # Windows helper launch and environment setup scripts
 │
 ├── config/
 │   ├── __init__.py
@@ -458,10 +349,11 @@ AI_Interview/
 ├── database/
 │   ├── __init__.py
 │   ├── connection.py           # Real MongoDB singleton client pool & ping verification
-│   ├── collections.py          # 16 indexed collection accessors & JSON Schema validation
+│   ├── collections.py          # Indexed MongoDB collection accessors & JSON Schema validation
 │   ├── taxonomy.py             # 8 career categories, 50+ fields, shared CS subject aliases & topics
 │   ├── question_repository.py  # Fingerprinting, duplicate-safe upserts, stats & export
 │   ├── question_service.py     # Filtered retrieval, pagination, admin CRUD & practice history
+│   ├── api_fetcher.py          # External CS question sync & taxonomy normalizer
 │   ├── multi_domain_seeds.py   # Multi-domain curated Objective + Subjective seeds
 │   ├── seed_questions.py       # Core technical seed bank
 │   └── db.py                   # Centralized database facade
@@ -478,6 +370,7 @@ AI_Interview/
 │   └── management_sources.py   # Business, Finance & Law Wikimedia API
 │
 ├── services/
+│   ├── __init__.py
 │   ├── online_question_fetcher.py    # Keyless API connectors (OpenTDB, StackExchange, Wikimedia)
 │   ├── question_collector.py         # Multi-source batch & full-expansion collector
 │   ├── duplicate_detector.py         # Normalization, SHA-256 & PYQ fingerprinting
@@ -485,34 +378,41 @@ AI_Interview/
 │   ├── question_validator.py         # Strict 4-option MCQ validation & Subjective preservation
 │   ├── question_retrieval_service.py # Shared-subject & field-scoped query resolution
 │   ├── pyq_service.py                # Official GATE 2023-2025 PDF/Key extractor & PYQ grading
-│   ├── mock_test_engine.py           # Server-side Testbook timer, sanitization & grading
+│   ├── mock_test_engine.py           # Server-side Testbook timer, abandon cleanup & grading
 │   ├── ingestion_pipeline.py         # Resumable checkpointed ingestion jobs
+│   ├── scheduled_collector.py        # Scheduled multi-domain batch collector
 │   └── sync_scheduler.py             # Daily sync coordinator with concurrent lock protection
 │
 ├── scripts/
-│   ├── seed_question_bank.py   # Standalone idempotent multi-domain seeding CLI
-│   └── run_question_sync.py    # Standalone source sync CLI (--once, --expand, --probe-only, --daemon)
+│   ├── seed_question_bank.py         # Standalone idempotent multi-domain seeding CLI
+│   ├── populate_priority_subjects.py # Idempotent priority CS subtopic practice populator
+│   └── run_question_sync.py          # Standalone sync CLI (--once, --expand, --probe-only, --daemon)
 │
-├── modules/
-│   ├── login.py                # Secure auth + Evaluator Testing Mode selection
+├── modules/                    # Active routed Streamlit UI pages & helpers
+│   ├── __init__.py
+│   ├── login.py                # Secure auth + 1-Click Evaluator Testing Mode selection
 │   ├── home_dashboard.py       # Career field selector & area counts
 │   ├── student_profile.py      # Student profile management
-│   ├── question_generator.py   # Testbook-style timed mock test & history
+│   ├── question_generator.py   # Testbook-style timed mock test, Exit Without Saving & history
 │   ├── pyq_practice.py         # Student Original PYQ practice & bookmarks
 │   ├── learning_roadmap.py     # Personalized learning roadmap
-│   ├── readiness_prediction.py # Simplified Preparation Progress & ML evaluation
+│   ├── readiness_prediction.py # Simplified Preparation Progress & Technical ML evaluation
 │   ├── analytics.py            # Matplotlib analytics charts
-│   ├── assessment_history.py   # Practice & assessment history
+│   ├── assessment_history.py   # Practice & attempt history viewer
+│   ├── computation_engine.py   # Role-weighted & Evaluator scoring helper
+│   ├── prep_materials.py       # Curated study guide helpers
 │   └── admin_questions.py      # Admin monitoring, source sync, verification queue & PYQ importer
 │
 ├── ml/
+│   ├── __init__.py
 │   ├── train_model.py          # Decision Tree training script & synthetic dataset generator
 │   ├── predict.py              # ML inference service
 │   ├── model_evaluation.py     # Metrics & confusion matrix loader
 │   └── compat.py               # Pure-Python CART Decision Tree fallback
 │
+├── models/                     # Trained model artifact & metadata (excluded from Git via .gitignore)
 ├── utils/                      # Auth, validators, helpers, session & evaluator state
-└── tests/                      # 130 automated unit, UI (AppTest), and live Real MongoDB integration tests
+└── tests/                      # Automated unit, UI (AppTest), Exit Without Saving & live database integration tests
 ```
 
 ---
@@ -570,6 +470,7 @@ python -m pip install -r requirements.txt
 Initialize and populate the permanent multi-domain question bank across all 8 career categories, 3 difficulties, and both Objective (4-option MCQ) & Subjective questions:
 ```powershell
 python scripts/seed_question_bank.py
+python scripts/populate_priority_subjects.py
 ```
 Probe online sources, run bulk multi-source expansion (StackExchange, BharatBoard, SBI PDF, OpenTDB & IIT GATE PYQs), or start automatic synchronization independently of Streamlit:
 ```powershell
@@ -604,7 +505,7 @@ Streamlit will initialize the local HTTP server (`http://localhost:8501`). Stude
 
 ## 11. Automated Test Suite
 
-The test suite validates multi-domain taxonomy & aliases, Real MongoDB query filtering, server-side Testbook timer persistence, online source connectors, duplicate fingerprinting, Original PYQ parsing & MSQ/NAT/Descriptive grading, evaluator mode isolation, UI security boundaries (`AppTest`), admin CRUD & verification, ML inference, and password security across **130 test cases**:
+The test suite validates multi-domain taxonomy & aliases, Real MongoDB query filtering, DB-first + multi-subject/multi-difficulty online fallback, server-side Testbook timer, **Mark for Review** & **Exit Without Saving** cleanup, online source connectors, duplicate fingerprinting, Original PYQ parsing & MSQ/NAT/Descriptive grading, evaluator mode isolation, UI security boundaries (`AppTest`, zero URL session tokens, fail-closed admin env auth, cross-user profile isolation, zero student-facing MongoDB branding), admin CRUD & verification, ML inference & sanitization, and password security across **144 test cases**:
 
 ```powershell
 .\venv\Scripts\python.exe -m pytest tests/ -v
@@ -612,8 +513,7 @@ The test suite validates multi-domain taxonomy & aliases, Real MongoDB query fil
 
 ### Latest Verified Run Summary
 ```text
-collected 130 items
-====================== 130 passed, 3 warnings in 26.26s =======================
+144 passed, 6 warnings
 ```
 *(All unit and live Real MongoDB integration checks executed cleanly against active MongoDB `localhost:27017` / `ai_interview_system`).*
 
