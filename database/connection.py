@@ -12,7 +12,12 @@ from typing import Optional, Tuple, Dict, Any
 from pymongo import MongoClient
 from pymongo.database import Database
 from pymongo.errors import ConnectionFailure, ServerSelectionTimeoutError, ConfigurationError
-from config.settings import MONGODB_URI, MONGODB_DATABASE
+from config.settings import (
+    MONGODB_URI,
+    MONGODB_DATABASE,
+    get_mongodb_uri,
+    get_mongodb_database,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -69,8 +74,22 @@ def _save_runtime_config(custom_uri: Optional[str]):
 _load_runtime_config()
 
 
+def _mask_mongo_uri(uri: str) -> str:
+    """Masks userinfo credentials in a MongoDB URI before logging."""
+    if not uri or "@" not in uri or "://" not in uri:
+        return uri
+    scheme, rest = uri.split("://", 1)
+    _, host_part = rest.rsplit("@", 1)
+    return f"{scheme}://***:***@{host_part}"
+
+
 def _get_target_uri() -> str:
-    """Returns active runtime URI if specified, else MONGODB_URI from environment."""
+    """
+    Resolves the active MongoDB URI:
+    1. Session override (`st.session_state['custom_mongo_uri']`)
+    2. Persisted runtime override (`data/runtime_config.json`)
+    3. Streamlit secrets (`st.secrets['MONGODB_URI']`) -> env/.env -> local default
+    """
     global _active_uri
     try:
         import streamlit as st
@@ -79,62 +98,47 @@ def _get_target_uri() -> str:
             return session_uri.strip()
     except Exception:
         pass
-    return _active_uri or MONGODB_URI
+    return _active_uri or get_mongodb_uri()
 
 
-def migrate_existing_records_if_needed(db: Database):
+def _get_target_database(db_name: Optional[str] = None) -> str:
+    """Resolves the target MongoDB database name from arg, st.secrets, env/.env, or default."""
+    if db_name and isinstance(db_name, str) and db_name.strip():
+        return db_name.strip()
+    return get_mongodb_database()
+
+
+def migrate_existing_records_if_needed(db: Database) -> Dict[str, Any]:
     """
-    Safely migrates existing student accounts and assessment records into real MongoDB
-    if the MongoDB collections are currently empty. Ensures no data is ever lost.
+    Safely migrates existing local JSON store records (`students.json`,
+    `user_sessions.json`, `assessments.json`, and `interview_questions.json`)
+    into Real MongoDB without overwriting existing records or modifying local files.
     """
     global _migrated_existing_data
     if _migrated_existing_data:
-        return
+        return {}
 
     store_dir = os.path.join(DATA_DIR, "db_store")
     if not os.path.exists(store_dir):
         _migrated_existing_data = True
-        return
+        return {}
 
     try:
-        import bson.json_util
-        # 1. Migrate Students if collection is empty
-        students_file = os.path.join(store_dir, "students.json")
-        if os.path.exists(students_file) and db["students"].count_documents({}) == 0:
-            with open(students_file, "r", encoding="utf-8") as f:
-                content = f.read().strip()
-                if content:
-                    docs = bson.json_util.loads(content)
-                    if docs:
-                        db["students"].insert_many(docs)
-                        logger.info(f"Safely preserved and migrated {len(docs)} student records into Real MongoDB.")
+        from scripts.migrate_to_atlas import migrate_json_store_to_db
 
-        # 2. Migrate User Sessions if collection is empty
-        sessions_file = os.path.join(store_dir, "user_sessions.json")
-        if os.path.exists(sessions_file) and db["user_sessions"].count_documents({}) == 0:
-            with open(sessions_file, "r", encoding="utf-8") as f:
-                content = f.read().strip()
-                if content:
-                    docs = bson.json_util.loads(content)
-                    if docs:
-                        db["user_sessions"].insert_many(docs)
-                        logger.info(f"Safely preserved and migrated {len(docs)} user session records into Real MongoDB.")
-
-        # 3. Migrate Assessments if collection is empty
-        assessments_file = os.path.join(store_dir, "assessments.json")
-        if os.path.exists(assessments_file) and db["assessments"].count_documents({}) == 0:
-            with open(assessments_file, "r", encoding="utf-8") as f:
-                content = f.read().strip()
-                if content:
-                    docs = bson.json_util.loads(content)
-                    if docs:
-                        db["assessments"].insert_many(docs)
-                        logger.info(f"Safely preserved and migrated {len(docs)} assessment records into Real MongoDB.")
-
+        results = migrate_json_store_to_db(target_db=db, store_dir=store_dir, dry_run=False)
+        for fname, stats in results.items():
+            if stats.get("inserted", 0) > 0:
+                logger.info(
+                    f"Migrated {stats['inserted']} record(s) from '{fname}' into '{stats['collection']}' "
+                    f"(skipped {stats.get('skipped_duplicates', 0)} duplicates, failed {stats.get('failed', 0)})."
+                )
         _migrated_existing_data = True
+        return results
     except Exception as e:
         logger.warning(f"Note during data preservation check: {e}")
         _migrated_existing_data = True
+        return {}
 
 
 def get_mongo_client(
@@ -152,25 +156,27 @@ def get_mongo_client(
     global _mongo_client, _mongo_database, _last_error_message, _real_mongo_connected
 
     target_uri = (uri or _get_target_uri()).strip()
+    target_db_name = _get_target_database()
+    effective_timeout = max(timeout_ms, 5000) if target_uri.startswith("mongodb+srv://") and timeout_ms == 2000 else timeout_ms
 
     # Reuse existing active client if already connected and not forcing new
     if _mongo_client is not None and not force_new and _real_mongo_connected:
-        return _mongo_client, False, f"Connected to Real MongoDB ({MONGODB_DATABASE})"
+        return _mongo_client, False, f"Connected to Real MongoDB ({target_db_name})"
 
     try:
-        logger.info(f"Establishing Real MongoDB connection to {target_uri}...")
+        logger.info(f"Establishing Real MongoDB connection to {_mask_mongo_uri(target_uri)}...")
         client = MongoClient(
             target_uri,
-            serverSelectionTimeoutMS=timeout_ms,
-            connectTimeoutMS=timeout_ms,
-            socketTimeoutMS=5000,
+            serverSelectionTimeoutMS=effective_timeout,
+            connectTimeoutMS=effective_timeout,
+            socketTimeoutMS=10000 if target_uri.startswith("mongodb+srv://") else 5000,
         )
 
         # Real verification using ping command
         client.admin.command("ping")
 
         _mongo_client = client
-        _mongo_database = client[MONGODB_DATABASE]
+        _mongo_database = client[target_db_name]
         _real_mongo_connected = True
         _last_error_message = ""
 
@@ -185,7 +191,7 @@ def get_mongo_client(
         migrate_existing_records_if_needed(_mongo_database)
 
         host_part = target_uri.split("@")[-1].split("/")[0] if "@" in target_uri else target_uri.replace("mongodb://", "").replace("mongodb+srv://", "")
-        msg = f"Connected to Real MongoDB at '{host_part}' (Database: '{MONGODB_DATABASE}'). Permanent storage active."
+        msg = f"Connected to Real MongoDB at '{host_part}' (Database: '{target_db_name}'). Permanent storage active."
         logger.info(msg)
         return _mongo_client, False, msg
 
@@ -228,7 +234,7 @@ def get_database(db_name: Optional[str] = None, **kwargs) -> Optional[Database]:
     client, _, _ = get_mongo_client()
     if client is None:
         return None
-    target_db_name = db_name or MONGODB_DATABASE
+    target_db_name = _get_target_database(db_name)
     _mongo_database = client[target_db_name]
     return _mongo_database
 
@@ -252,6 +258,7 @@ def get_connection_details(**kwargs) -> Dict[str, Any]:
     global _last_error_message, _real_mongo_connected
     client, is_mock, msg = get_mongo_client()
     target_uri = _get_target_uri()
+    target_db_name = _get_target_database()
     host_clean = target_uri.split("@")[-1].split("/")[0] if "@" in target_uri else target_uri.replace("mongodb://", "").replace("mongodb+srv://", "")
 
     if client is not None and _real_mongo_connected:
@@ -264,11 +271,11 @@ def get_connection_details(**kwargs) -> Dict[str, Any]:
             "status_label": "Connected to Real MongoDB",
             "status_color": "green",
             "host": host_clean,
-            "database": MONGODB_DATABASE,
+            "database": target_db_name,
             "uri": target_uri,
             "message": msg,
             "storage_warning": None,
-            "instructions": f"Connected to active MongoDB database '{MONGODB_DATABASE}' at {host_clean}. All questions, student accounts, practice sessions, and assessments are permanently persisted.",
+            "instructions": f"Connected to active MongoDB database '{target_db_name}' at {host_clean}. All questions, student accounts, practice sessions, and assessments are permanently persisted.",
             "mode_name": "Real MongoDB",
             "error": None,
             "beginner_guide": None,
@@ -285,7 +292,7 @@ def get_connection_details(**kwargs) -> Dict[str, Any]:
         "status_label": "MongoDB Server Offline or Unreachable",
         "status_color": "red",
         "host": host_clean,
-        "database": MONGODB_DATABASE,
+        "database": target_db_name,
         "uri": target_uri,
         "message": msg,
         "storage_warning": "⚠️ Real MongoDB is offline. Please start your local MongoDB daemon or provide a valid MongoDB Atlas connection string.",
@@ -295,6 +302,8 @@ def get_connection_details(**kwargs) -> Dict[str, Any]:
         "beginner_guide": guide,
     }
 
+
+ 
 
 def test_and_set_mongo_uri(custom_uri: str) -> Tuple[bool, str]:
     """
@@ -309,13 +318,15 @@ def test_and_set_mongo_uri(custom_uri: str) -> Tuple[bool, str]:
         return False, "URI cannot be empty."
 
     try:
-        test_client = MongoClient(clean_uri, serverSelectionTimeoutMS=2500)
+        target_db_name = _get_target_database()
+        connect_timeout = 5000 if clean_uri.startswith("mongodb+srv://") else 2500
+        test_client = MongoClient(clean_uri, serverSelectionTimeoutMS=connect_timeout)
         test_client.admin.command("ping")
 
         # Connection verified successfully
         _active_uri = clean_uri
         _mongo_client = test_client
-        _mongo_database = test_client[MONGODB_DATABASE]
+        _mongo_database = test_client[target_db_name]
         _real_mongo_connected = True
         _last_error_message = ""
 
@@ -338,6 +349,7 @@ def test_and_set_mongo_uri(custom_uri: str) -> Tuple[bool, str]:
 
         # Preserve student records if needed
         migrate_existing_records_if_needed(_mongo_database)
+        return True, "MongoDB connection successful."
 
         host_part = clean_uri.split("@")[-1].split("/")[0] if "@" in clean_uri else clean_uri.replace("mongodb://", "").replace("mongodb+srv://", "")
         return True, f"Successfully connected to Real MongoDB at '{host_part}' (Database: '{MONGODB_DATABASE}')!"

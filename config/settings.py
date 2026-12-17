@@ -1,6 +1,7 @@
 """Application configuration settings for AI INTERVIEW PREPARATION SYSTEM."""
 import os
 from pathlib import Path
+from typing import Tuple
 from dotenv import load_dotenv
 
 APP_NAME = "AI INTERVIEW PREPARATION SYSTEM"
@@ -8,18 +9,70 @@ APP_NAME = "AI INTERVIEW PREPARATION SYSTEM"
 # Base directory of the project
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Load .env file
+# Load .env file for local development (does not override OS environment variables)
 load_dotenv(dotenv_path=BASE_DIR / ".env")
 
-# Real MongoDB Database Configuration
-# Primary: local daemon mongodb://localhost:27017
-# Also supports MongoDB Atlas cloud URIs via MONGODB_URI environment variable
-MONGODB_URI = os.getenv("MONGODB_URI", "mongodb://localhost:27017")
-MONGODB_DATABASE = os.getenv("MONGODB_DATABASE", "ai_interview_system")
+DEFAULT_MONGODB_URI = "mongodb://localhost:27017"
+DEFAULT_MONGODB_DATABASE = "ai_interview_system"
 
-# Administrator Credentials (Configured strictly via environment variables; fail closed when unset)
-ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "").strip()
-ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
+_NESTED_SECRET_ALIASES = {
+    "MONGODB_URI": (("mongodb", "uri"), ("mongodb", "MONGODB_URI"), ("mongo", "uri"), ("database", "uri")),
+    "MONGODB_DATABASE": (("mongodb", "database"), ("mongodb", "MONGODB_DATABASE"), ("mongo", "database"), ("database", "name")),
+    "ADMIN_EMAIL": (("admin", "email"), ("admin", "ADMIN_EMAIL")),
+    "ADMIN_PASSWORD": (("admin", "password"), ("admin", "ADMIN_PASSWORD")),
+}
+
+
+def get_config_value(key: str, default: str = "") -> str:
+    """
+    Retrieves a configuration setting securely:
+    1. Streamlit Community Cloud / local `st.secrets` (top-level key or nested section)
+    2. Environment variable (including local `.env`)
+    3. Provided fallback default
+    """
+    try:
+        import streamlit as st
+        secrets = getattr(st, "secrets", None)
+        if secrets is not None:
+            if key in secrets and secrets[key] is not None:
+                val = str(secrets[key]).strip()
+                if val:
+                    return val
+            for section, subkey in _NESTED_SECRET_ALIASES.get(key, ()):
+                if section in secrets:
+                    sec_obj = secrets[section]
+                    if hasattr(sec_obj, "__contains__") and subkey in sec_obj and sec_obj[subkey] is not None:
+                        val = str(sec_obj[subkey]).strip()
+                        if val:
+                            return val
+    except Exception:
+        pass
+
+    env_val = os.getenv(key)
+    if env_val is not None and env_val.strip():
+        return env_val.strip()
+    return default
+
+
+def get_mongodb_uri() -> str:
+    """Returns MONGODB_URI from st.secrets, environment/.env, or local default."""
+    return get_config_value("MONGODB_URI", DEFAULT_MONGODB_URI)
+
+
+def get_mongodb_database() -> str:
+    """Returns MONGODB_DATABASE from st.secrets, environment/.env, or default."""
+    return get_config_value("MONGODB_DATABASE", DEFAULT_MONGODB_DATABASE)
+
+
+# Real MongoDB Database Configuration
+# Primary local default: mongodb://localhost:27017
+# Cloud deployment: configured via Streamlit secrets (st.secrets) or MONGODB_URI env var
+MONGODB_URI = get_mongodb_uri()
+MONGODB_DATABASE = get_mongodb_database()
+
+# Administrator Credentials (Configured via st.secrets or environment variables; fail closed when unset)
+ADMIN_EMAIL = get_config_value("ADMIN_EMAIL", "").strip()
+ADMIN_PASSWORD = get_config_value("ADMIN_PASSWORD", "")
 
 from database.taxonomy import (
     SUBJECTS,
@@ -193,7 +246,7 @@ INGESTION_REQUEST_DELAY_SECONDS = float(os.getenv("INGESTION_REQUEST_DELAY_SECON
 INGESTION_SCHEDULE_INTERVAL_HOURS = int(os.getenv("INGESTION_SCHEDULE_INTERVAL_HOURS", "24") or 24)
 SIMILARITY_DUPLICATE_THRESHOLD = float(os.getenv("SIMILARITY_DUPLICATE_THRESHOLD", "0.88") or 0.88)
 
-STACKEXCHANGE_API_KEY = os.getenv("STACKEXCHANGE_API_KEY", "").strip()
-TAVILY_API_KEY = os.getenv("TAVILY_API_KEY", "").strip()
-NEWS_API_KEY = os.getenv("NEWS_API_KEY", "").strip()
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+STACKEXCHANGE_API_KEY = get_config_value("STACKEXCHANGE_API_KEY", "")
+TAVILY_API_KEY = get_config_value("TAVILY_API_KEY", "")
+NEWS_API_KEY = get_config_value("NEWS_API_KEY", "")
+GEMINI_API_KEY = get_config_value("GEMINI_API_KEY", "")

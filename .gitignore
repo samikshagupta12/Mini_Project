@@ -2,9 +2,11 @@ venv/
 __pycache__/
 *.pyc
 .env
+.streamlit/secrets.toml
+data/runtime_config.json
+data/active_session.json
 .pytest_cache/
 *.joblib
 models/*.joblib
 models/*.json
 .DS_Store
-.env
